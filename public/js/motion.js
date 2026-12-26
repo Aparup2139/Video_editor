@@ -1,0 +1,60 @@
+// The movement of the reel. Pure maths, no DOM, so it can be tested in Node.
+
+export const FPS = 30;
+export const HOLD_START = 0.67; // seconds the first photo stays before the first zoom
+export const HOLD_END = 0.9;    // seconds the last photo stays
+
+export const DEFAULTS = {
+  left: 'my 2026',
+  right: 'in pictures',
+  seconds: 2.19, // seconds per photo
+  tile: 0.085,   // tile width as a share of the frame width
+  shape: 0.75,   // frame height / width: 0.75 is 4:3
+};
+
+export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Keyframes for how far one zoom has got (0 to 1, on a log scale) against time (0 to 1).
+// A fast pull, then a long glide.
+const X = [0, .046, .091, .137, .183, .228, .274, .32, .388, .457, .548, .639, .731, .822, .913, .97, 1];
+const Y = [0, .045, .13, .235, .34, .435, .525, .585, .635, .675, .74, .795, .845, .9, .96, .992, 1];
+
+// Slopes for a monotone cubic through the keyframes, so the zoom never backs up.
+const SLOPES = (() => {
+  const step = X.slice(1).map((x, i) => (Y[i + 1] - Y[i]) / (x - X[i]));
+  return X.map((_, i) =>
+    i === 0 || i === X.length - 1 ? 0 : (2 * step[i - 1] * step[i]) / (step[i - 1] + step[i]));
+})();
+
+export function ease(u) {
+  u = clamp(u, 0, 1);
+  let i = 0;
+  while (i < X.length - 2 && u > X[i + 1]) i++;
+  const h = X[i + 1] - X[i];
+  const s = (u - X[i]) / h, s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * Y[i] + (s3 - 2 * s2 + s) * h * SLOPES[i]
+    + (3 * s2 - 2 * s3) * Y[i + 1] + (s3 - s2) * h * SLOPES[i + 1];
+}
+
+export const duration = (count, seconds) => HOLD_START + Math.max(0, count - 1) * seconds + HOLD_END;
+
+// Keep a tile fully inside the photo it lands in.
+export const clampSpot = ([x, y], tile) => [clamp(x, tile / 2, 1 - tile / 2), clamp(y, tile / 2, 1 - tile / 2)];
+
+// Which photo is on screen at `time`, and which part of it the camera sees.
+// cx, cy and size are shares of the photo's frame: size 1 is the whole photo.
+export function cameraAt(time, spots, { seconds, tile }) {
+  if (time < HOLD_START || spots.length < 2) {
+    const left = 1 - clamp(time / HOLD_START, 0, 1);
+    return { index: 0, cx: .5, cy: .5, size: 1 - .06 * left * left };
+  }
+  const k = (time - HOLD_START) / seconds;
+  const index = Math.min(spots.length - 1, Math.floor(k) + 1);
+  const size = Math.exp(Math.log(tile) * (1 - ease(k - (index - 1))));
+  // Start centred on the tile, drift to the middle, and never look past the photo's edge.
+  // (Rounding can put size a hair under tile, and a negative base would give NaN.)
+  const drift = Math.pow(Math.max(0, size - tile) / (1 - tile), 1.9);
+  const [x, y] = clampSpot(spots[index], tile);
+  const mid = a => clamp(a + (.5 - a) * drift, size / 2, 1 - size / 2);
+  return { index, cx: mid(x), cy: mid(y), size };
+}

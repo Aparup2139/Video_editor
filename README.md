@@ -1,0 +1,80 @@
+# Zoom-out reel
+
+Turn your photos into an infinite zoom-out reel. Each photo shrinks into a small tile inside the next one, while your text stays fixed on both sides.
+
+![Demo: a sunset shrinks into a blue sky, which shrinks into fog, then into a starry night](docs/demo.gif)
+
+Everything runs in the browser. Photos are never uploaded, and there is no server, no build step and nothing to install.
+
+## Features
+
+- Finds an empty patch (sky, fog, water) in each photo for the tile, and lets you move it
+- Saves a 1080 × 1920, 30 fps MP4 ready for Instagram, without sound
+- 4:3, 4:5 and full-screen 9:16 frames
+- Adjustable text, timing and tile size
+- Remembers your photos and settings in your own browser
+
+## Run it locally
+
+The code uses JavaScript modules, so it needs a local server. Opening `index.html` directly will not work.
+
+```sh
+git clone https://github.com/aparupghosh/zoom-out-reel.git
+cd zoom-out-reel
+python3 -m http.server 8000 --directory public
+```
+
+Then open <http://localhost:8000>.
+
+Run the tests with `npm test` (Node 20 or newer, no packages to install).
+
+## Deploy on Render
+
+**With the Blueprint:** in the Render dashboard, choose New, then Blueprint, and pick this repository. `render.yaml` holds the settings.
+
+**By hand:** choose New, then Static Site, pick this repository, leave the build command empty, and set the publish directory to `public`.
+
+Any other static host works too. Serve the `public` folder over HTTPS, because browsers only allow video encoding on secure pages.
+
+## How the code is laid out
+
+| File | What it does |
+| --- | --- |
+| `public/js/motion.js` | The movement: timing, easing and camera path. No DOM, covered by tests |
+| `public/js/render.js` | Draws one frame at a given time |
+| `public/js/photos.js` | Loads images and finds the empty spot |
+| `public/js/encode.js` | Encodes the frames to a video file |
+| `public/js/storage.js` | Remembers photos and settings on the device |
+| `public/js/samples.js` | The drawn scenes shown before you add photos |
+| `public/js/main.js` | The page's controls |
+
+The preview and the export both use `drawFrame`, so what you see is what you save.
+
+### How the zoom works
+
+The camera starts exactly on the tile, where the previous photo fills the screen, and pulls back to the whole photo. The scale follows a log curve, so the zoom feels even at every size: a fast pull, then a long glide. The camera stays centred on the tile for as long as it can without showing past the photo's edge.
+
+To change the feel, edit the keyframes at the top of `motion.js`.
+
+## Browser support
+
+| Browser | Export |
+| --- | --- |
+| Browsers with WebCodecs H.264 encoding, such as Chrome and Edge | MP4, usually faster than real time |
+| Others | Recorded in real time, as MP4 or WebM depending on the browser |
+
+HEIC photos open only in browsers that can decode them. Save them as JPG first if one is refused.
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep it free of a build step and of runtime dependencies beyond the vendored muxer, and run `npm test` before opening a pull request.
+
+## Credits
+
+- The effect is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
+- [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
+- [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
+
+## License
+
+[MIT](LICENSE)
