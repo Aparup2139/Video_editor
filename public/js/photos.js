@@ -2,9 +2,9 @@
 // { mips, w, h, shift, spot, blob?, sample? }
 
 import { cropOf } from './render.js';
+import { sideFor } from './motion.js';
 
 const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent);
-const MAX_SIDE = isPhone ? 2400 : 3600; // phones run out of canvas memory first
 
 function scaled(source, width, height) {
   const canvas = document.createElement('canvas');
@@ -16,8 +16,8 @@ function scaled(source, width, height) {
   return canvas;
 }
 
-export function makePhoto(source, width, height, settings, extra = {}) {
-  const k = Math.min(1, MAX_SIDE / Math.max(width, height));
+export function makePhoto(source, width, height, settings, extra = {}, count = 1) {
+  const k = Math.min(1, sideFor(count, isPhone) / Math.max(width, height));
   const mips = [scaled(source, width * k, height * k)];
   while (mips.at(-1).width > 160) mips.push(scaled(mips.at(-1), mips.at(-1).width / 2, mips.at(-1).height / 2));
   const photo = { mips, w: mips[0].width, h: mips[0].height, shift: .5, spot: null, ...extra };
@@ -26,13 +26,21 @@ export function makePhoto(source, width, height, settings, extra = {}) {
 }
 
 // Throws if the browser cannot decode the file (HEIC in most browsers).
-export async function loadPhoto(blob, settings, extra = {}) {
+// `count` is how many photos the reel will hold.
+export async function loadPhoto(blob, settings, extra = {}, count = 1) {
   const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
   try {
-    return makePhoto(bitmap, bitmap.width, bitmap.height, settings, { ...extra, blob });
+    return makePhoto(bitmap, bitmap.width, bitmap.height, settings, { ...extra, blob }, count);
   } finally {
     bitmap.close();
   }
+}
+
+// Makes a loaded photo smaller when more photos have arrived since.
+export function fitPhoto(photo, settings, count) {
+  if (Math.max(photo.w, photo.h) <= sideFor(count, isPhone)) return photo;
+  const { mips, w, h, ...rest } = photo;
+  return makePhoto(mips[0], w, h, settings, rest, count);
 }
 
 // The calmest patch of the photo (sky, fog, water), away from the text line and the edges.

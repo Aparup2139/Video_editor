@@ -1,0 +1,6 @@
+{
+  "remember": { "file": "remember.m4a", "bpm": 159.9, "offset": 0.309 },
+  "goodbye": { "file": "goodbye.m4a", "bpm": 127.7, "offset": 0.117 },
+  "theend": { "file": "theend.m4a", "bpm": 128.2, "offset": 0 },
+  "rewind": { "file": "rewind.m4a", "bpm": 129, "offset": 0.114 }
+}

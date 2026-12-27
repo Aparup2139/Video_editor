@@ -10,6 +10,49 @@ export const DEFAULTS = {
   seconds: 2.19, // seconds per photo
   tile: 0.085,   // tile width as a share of the frame width
   shape: 0.75,   // frame height / width: 0.75 is 4:3
+  template: 'zoom',
+  fit: 'whole',  // show whole photos, or 'fill' the screen and crop
+  bpm: 100,      // tempo for beat cuts and Remember
+  title: 'remember',
+  year: '2026',
+  ending: 'family',
+  farewell: 'goodbye', // the handwritten word in Goodbye
+  curtain: 'the end',  // the lettered title of The End
+  name: '',            // goes where the credits say "your name"
+  rewindCredits: [
+    'starring', 'your name', '',
+    'featuring', 'the people who made this year', '',
+    'captured by', 'whoever had a phone out', '',
+    'soundtrack', 'the songs we kept replaying', '', '- - -', '',
+    'behind the moments', '',
+    'best laughs', 'late night talks', 'plans made at midnight', 'photos nobody posed for', '', '- - -', '',
+    'the story', '',
+    'some ordinary days,', 'some wild ones,', 'and a few that changed things.', '', '- - -', '',
+    'special thanks', '',
+    'to everyone who showed up,', 'to those who stayed,', 'and to strangers who helped.', '', '- - -', '',
+    'final scene', '',
+    'it went by fast.', 'it was worth keeping.', '',
+    'directed and lived by', 'your name',
+  ].join('\n'),
+  endCredits: [
+    'last chapter', 'of this year', '', 'your name', '',
+    'starring', 'you and your people', '',
+    'featuring', 'long walks', 'bad jokes', 'early trains', 'borrowed jackets', 'one very good summer', '',
+    'camera', 'whoever was nearest', '',
+    'written by', 'happy accidents', '',
+    'music', 'whatever was playing', '',
+    'special thanks', 'to those who stayed', 'and those who turned up late', '',
+    'to be continued',
+  ].join('\n'),
+  credits: [
+    'a year made of', 'small moments,', 'late nights', 'and long drives', '',
+    'starring', 'the ones who made me laugh', 'the ones who stayed', 'the ones I met on the way', '',
+    'directed by', 'luck', '',
+    'filmed on', 'whatever was in my pocket', '',
+    'special thanks', 'to every ordinary day', 'that turned into this', '',
+    'see you in the next chapter',
+  ].join('\n'),
+  frame: 1.7777777777777777, // height / width of the Remember picture
 };
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -57,4 +100,16 @@ export function cameraAt(time, spots, { seconds, tile }) {
   const [x, y] = clampSpot(spots[index], tile);
   const mid = a => clamp(a + (.5 - a) * drift, size / 2, 1 - size / 2);
   return { index, cx: mid(x), cy: mid(y), size };
+}
+
+// The longest side a photo is kept at, so that many photos still fit in memory.
+export function sideFor(count, phone) {
+  const [full, budget] = phone ? [2400, 350e6] : [3600, 800e6]; // phones run out of canvas memory first
+  return clamp(Math.floor(Math.sqrt(budget / (4 * Math.max(1, count)))), 1280, full);
+}
+
+// The largest size with the photo's shape that fits inside the box.
+export function containBox(width, height, boxWidth, boxHeight) {
+  const k = Math.min(boxWidth / width, boxHeight / height);
+  return [width * k, height * k];
 }

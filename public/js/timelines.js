@@ -1,0 +1,199 @@
+// The timing of each template. Pure maths, no DOM, so it can be tested in Node.
+
+import { HOLD_END, HOLD_START, clamp, duration } from './motion.js';
+
+const beatOf = ({ bpm }) => 60 / bpm;
+const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind']; // templates that change photo on each beat
+const stepOf = settings => (BEATS.includes(settings.template) ? beatOf(settings) : settings.seconds);
+const isZoom = ({ template }) => ![...BEATS, 'polaroid', 'magazine'].includes(template);
+
+// The Remember title card, rounded to whole beats so the first photo lands on one.
+export const introOf = settings => Math.round(6 / beatOf(settings)) * beatOf(settings);
+const shotsOf = count => Math.max(count, 24); // few photos go round again
+const TAIL = 2; // seconds the last Remember photo stays
+
+const OPENING = 15; // beats of Goodbye before the plain cuts start
+const cutsOf = count => Math.max(count, 30);
+const TITLE = 10; // beats of the lettered title in The End
+const creditShots = count => Math.max(count - 1, 30); // the title already shows the first photo
+const WIND = 9; // beats of rewinding and pressing play in Rewind
+// These open on the first photo, so the cuts begin with the second.
+const OPENS_ON_FIRST = ['theend', 'rewind'];
+// Seconds before the first of the photo-on-every-beat shots.
+const leadOf = settings => (settings.template === 'remember' ? introOf(settings)
+  : settings.template === 'goodbye' ? OPENING * beatOf(settings)
+  : settings.template === 'theend' ? TITLE * beatOf(settings)
+  : settings.template === 'rewind' ? WIND * beatOf(settings) : 0);
+
+export function lengthOf(count, settings) {
+  if (isZoom(settings)) return duration(count, settings.seconds);
+  if (settings.template === 'remember') return leadOf(settings) + shotsOf(count) * beatOf(settings) + TAIL;
+  if (settings.template === 'goodbye') return leadOf(settings) + cutsOf(count) * beatOf(settings) + 1.5;
+  if (settings.template === 'theend') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.8;
+  if (settings.template === 'rewind') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.2;
+  return count * stepOf(settings) + HOLD_END;
+}
+
+// Where the preview goes to show photo `index` arriving.
+export function startOf(index, settings) {
+  if (!index) return 0;
+  const arrives = isZoom(settings) ? HOLD_START + (index - 1) * settings.seconds
+    : leadOf(settings) + (index - (OPENS_ON_FIRST.includes(settings.template) ? 1 : 0)) * stepOf(settings);
+  return Math.max(0, arrives - .25);
+}
+
+// Which of the `count` steps `time` is in, and how long ago that step began.
+function stepAt(time, count, step) {
+  const index = clamp(Math.floor(time / step), 0, count - 1);
+  return { index, since: time - index * step };
+}
+
+// Beat cuts: a hard cut on each beat, with a short punch-in and white flash.
+export function beatAt(time, count, settings) {
+  const beat = beatOf(settings);
+  const { index, since } = stepAt(time, count, beat);
+  const kick = Math.max(0, 1 - since / (beat * .6));
+  const flash = index ? Math.max(0, 1 - since / .12) * .5 : 0;
+  return { index, size: 1 + .09 * kick * kick, flash };
+}
+
+// A fixed pseudo-random number from -1 to 1, so every export looks like the preview.
+const scatter = n => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+};
+
+// Polaroid drop: the cards on the table. `landed` goes from 0 (above) to 1 (at rest),
+// dx and dy are shares of the frame, angle is in radians.
+export function cardsAt(time, count, { seconds }) {
+  const fall = Math.min(.6, seconds * .5);
+  const { index } = stepAt(time, count, seconds);
+  return Array.from({ length: index + 1 }, (_, i) => {
+    const p = i ? clamp((time - i * seconds) / fall, 0, 1) : 1;
+    return {
+      index: i,
+      landed: 1 - (1 - p) ** 3,
+      dx: scatter(i + 1) * .06,
+      dy: scatter(i + 41) * .045,
+      angle: (i % 2 ? 1 : -1) * (.04 + Math.abs(scatter(i + 7)) * .09),
+    };
+  });
+}
+
+// Magazine: each page holds, then slides away over the next one.
+export function pageAt(time, count, { seconds }) {
+  const length = Math.min(.6, seconds * .35);
+  const { index, since } = stepAt(time, count, seconds);
+  const p = index < count - 1 ? clamp((since - (seconds - length)) / length, 0, 1) : 0;
+  return { index, turn: p * p * (3 - 2 * p), age: clamp(since / seconds, 0, 1) };
+}
+
+// Where in the song the video starts, so that photo changes fall on beats.
+export function songStart(offset, settings) {
+  const beat = beatOf(settings), { template, seconds } = settings;
+  // How long into the video the first beat-matched moment comes.
+  const lead = template === 'polaroid' ? Math.min(.6, seconds * .5) : isZoom(settings) ? HOLD_START : 0;
+  return (((offset - lead) % beat) + beat) % beat;
+}
+
+// Seconds per photo, rounded to a whole number of beats that fits the 1 to 4 second slider.
+export function snapSeconds(seconds, bpm) {
+  const beat = 60 / bpm;
+  return clamp(Math.round(seconds / beat), Math.ceil(1 / beat - 1e-9), Math.floor(4 / beat + 1e-9)) * beat;
+}
+
+// Remember: a title card that builds up, then a photo on every beat under rolling credits.
+export function rememberAt(time, count, settings) {
+  const intro = introOf(settings), beat = beatOf(settings);
+  if (time < intro) {
+    const u = time / intro;
+    return {
+      phase: 'intro',
+      word: clamp((u - .02) / .2, 0, 1),
+      year: clamp((u - .24) / .14, 0, 1),
+      dark: u >= .42 && !(u >= .72 && u < .77),
+      // Torn lines in short bursts, the last one leading into the photos.
+      glitch: [.42, .77, .96].some(at => u >= at && u < at + .04),
+    };
+  }
+  const shots = shotsOf(count);
+  const { index, since } = stepAt(time - intro, shots, beat);
+  const ending = index === shots - 1;
+  return {
+    phase: 'photos',
+    shot: index,
+    photo: ending ? count - 1 : index % count,
+    since,
+    ending,
+    glitch: index % 8 === 0 && since < .1,
+    scroll: clamp((time - intro) / (shots * beat), 0, 1),
+  };
+}
+
+// Goodbye: flying prints, a blurred burst, the title, a strip of film, then cuts on the beat.
+export function goodbyeAt(time, count, settings) {
+  const beat = beatOf(settings), beats = time / beat;
+  if (beats < 8) {
+    // Two shots to a beat. The burst carries on to later photos.
+    const burst = beats >= 4, half = (beats - (burst ? 4 : 0)) * 2, shot = Math.floor(half);
+    return { phase: burst ? 'burst' : 'prints', shot, photo: (shot + (burst ? 8 : 0)) % count, age: half - shot };
+  }
+  if (beats < 14) {
+    const u = (beats - 8) / 6;
+    return { phase: 'title', photo: 16 % count, age: u, word: clamp(u / .2, 0, 1), year: clamp((u - .2) / .45, 0, 1) };
+  }
+  if (beats < OPENING) return { phase: 'film', photo: 0, age: beats - 14 };
+  const shots = cutsOf(count);
+  const { index, since } = stepAt(time - leadOf(settings), shots, beat);
+  const ending = index === shots - 1;
+  return {
+    phase: 'cuts',
+    shot: index,
+    photo: ending ? count - 1 : index % count,
+    since,
+    fade: clamp(time - (lengthOf(count, settings) - 1), 0, 1),
+  };
+}
+
+// The beat on which letter `i` of `n` stops spinning.
+export const settleBeat = (i, n) => 2 + (n > 1 ? i * 2.5 / (n - 1) : 0);
+
+// The End: a title cut out of the first photo, a flight into it, then credits over cuts.
+export function theEndAt(time, count, settings) {
+  const beat = beatOf(settings), beats = time / beat;
+  if (beats < TITLE) {
+    return { phase: 'title', photo: 0, beats, fly: clamp((beats - 6.5) / 3.5, 0, 1), year: clamp((beats - 7) / 1.5, 0, 1), scroll: 0, fade: 0 };
+  }
+  const shots = creditShots(count);
+  const { index, since } = stepAt(time - leadOf(settings), shots, beat);
+  const from = 17 * beat, to = leadOf(settings) + shots * beat + 1;
+  return {
+    phase: 'cuts',
+    shot: index,
+    photo: index === shots - 1 ? count - 1 : (index + 1) % count,
+    since,
+    year: 1,
+    scroll: clamp((time - from) / (to - from), 0, 1),
+    fade: clamp((time - (lengthOf(count, settings) - 1.2)) / 1.2, 0, 1),
+  };
+}
+
+// Rewind: back through the year a month at a time, press play, then cuts beside the credits.
+export function rewindAt(time, count, settings) {
+  const beat = beatOf(settings), beats = time / beat;
+  if (beats < 6) {
+    const shot = Math.floor(beats * 2), month = 11 - shot;
+    return { phase: 'rewind', month, photo: Math.round(month / 11 * (count - 1)), age: beats * 2 - shot, scroll: 0, fade: 0 };
+  }
+  if (beats < WIND) return { phase: 'play', month: 0, photo: 0, age: (beats - 6) / (WIND - 6), scroll: 0, fade: 0 };
+  const shots = creditShots(count), lead = leadOf(settings), length = lengthOf(count, settings);
+  const { index, since } = stepAt(time - lead, shots, beat);
+  return {
+    phase: 'cuts',
+    shot: index,
+    photo: index === shots - 1 ? count - 1 : (index + 1) % count,
+    since,
+    scroll: clamp((time - lead) / (length - .6 - lead), 0, 1),
+    fade: clamp((time - (length - .8)) / .8, 0, 1),
+  };
+}

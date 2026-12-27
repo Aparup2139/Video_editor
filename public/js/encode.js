@@ -1,21 +1,25 @@
 // Makes the video file in the browser: WebCodecs to MP4, or MediaRecorder where that is missing.
 
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
-import { FPS, duration } from './motion.js';
-import { drawFrame } from './render.js';
+import { FPS } from './motion.js';
+import { drawFrame } from './templates.js';
+import { lengthOf } from './timelines.js';
+import { RATE, renderTrack } from './audio.js';
 
 const WIDTH = 1080, HEIGHT = 1920, BITRATE = 14e6;
 
-// Returns { blob, ext }. `onProgress` is called with 0 to 1.
-export async function makeVideo(photos, settings, onProgress = () => {}) {
+// Returns { blob, ext, sound }. `onProgress` is called with 0 to 1.
+// `track` is { buffer, start } for a video with a song.
+export async function makeVideo(photos, settings, onProgress = () => {}, track = null) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw = time => drawFrame(ctx, WIDTH, HEIGHT, time, photos, settings);
-  const length = duration(photos.length, settings.seconds);
+  const length = lengthOf(photos.length, settings);
   const config = await h264Config();
-  return config ? encodeMp4(canvas, draw, length, config, onProgress) : record(canvas, draw, length, onProgress);
+  const music = track && await renderTrack(track.buffer, track.start, length);
+  return config ? encodeMp4(canvas, draw, length, config, onProgress, music) : record(canvas, draw, length, onProgress, music);
 }
 
 async function h264Config() {
@@ -29,10 +33,41 @@ async function h264Config() {
   return null;
 }
 
-async function encodeMp4(canvas, draw, length, config, onProgress) {
+async function audioConfig() {
+  if (!('AudioEncoder' in window)) return null;
+  for (const [name, codec] of [['aac', 'mp4a.40.2'], ['opus', 'opus']]) {
+    const config = { codec, sampleRate: RATE, numberOfChannels: 2, bitrate: 192000 };
+    try { if ((await AudioEncoder.isConfigSupported(config)).supported) return { name, config }; } catch { /* try the next one */ }
+  }
+  return null;
+}
+
+async function encodeSound(muxer, music, config) {
+  let failure = null;
+  const encoder = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: e => { failure = e; } });
+  encoder.configure(config);
+  for (let from = 0; from < music.length; from += RATE / 10) {
+    const frames = Math.min(RATE / 10, music.length - from);
+    const data = new Float32Array(frames * 2);
+    for (const channel of [0, 1]) data.set(music.getChannelData(channel).subarray(from, from + frames), channel * frames);
+    const chunk = new AudioData({
+      format: 'f32-planar', sampleRate: RATE, numberOfChannels: 2, numberOfFrames: frames,
+      timestamp: Math.round(from * 1e6 / RATE), data,
+    });
+    encoder.encode(chunk);
+    chunk.close();
+  }
+  await encoder.flush();
+  if (failure) throw failure;
+  encoder.close();
+}
+
+async function encodeMp4(canvas, draw, length, config, onProgress, music) {
+  const sound = music && await audioConfig();
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec: 'avc', width: WIDTH, height: HEIGHT, frameRate: FPS },
+    ...(sound && { audio: { codec: sound.name, numberOfChannels: 2, sampleRate: RATE } }),
     fastStart: 'in-memory',
   });
   let failure = null;
@@ -53,21 +88,34 @@ async function encodeMp4(canvas, draw, length, config, onProgress) {
   await encoder.flush();
   if (failure) throw failure;
   encoder.close();
+  if (sound) await encodeSound(muxer, music, sound.config);
   muxer.finalize();
-  return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
+  return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4', sound: sound?.name ?? null };
 }
 
 // Older browsers: play the reel once in real time and record the canvas.
-async function record(canvas, draw, length, onProgress) {
-  const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+async function record(canvas, draw, length, onProgress, music) {
+  const mimeType = [...(music ? ['video/mp4;codecs=avc1,mp4a.40.2'] : []), 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
     .find(type => window.MediaRecorder?.isTypeSupported(type));
   if (!mimeType || !canvas.captureStream) throw new Error('This browser has no video encoder');
   draw(0);
-  const recorder = new MediaRecorder(canvas.captureStream(FPS), { mimeType, videoBitsPerSecond: BITRATE });
+  const stream = canvas.captureStream(FPS);
+  let player = null, source = null;
+  if (music) {
+    player = new AudioContext();
+    await player.resume();
+    const out = player.createMediaStreamDestination();
+    source = player.createBufferSource();
+    source.buffer = music;
+    source.connect(out);
+    stream.addTrack(out.stream.getAudioTracks()[0]);
+  }
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: BITRATE });
   const parts = [];
   recorder.ondataavailable = e => parts.push(e.data);
   const stopped = new Promise(done => { recorder.onstop = done; });
   recorder.start();
+  source?.start();
   const start = performance.now();
   await new Promise(done => {
     const step = () => {
@@ -81,6 +129,7 @@ async function record(canvas, draw, length, onProgress) {
   });
   recorder.stop();
   await stopped;
+  player?.close();
   const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-  return { blob: new Blob(parts, { type: `video/${ext}` }), ext };
+  return { blob: new Blob(parts, { type: `video/${ext}` }), ext, sound: music ? 'recorded' : null };
 }
