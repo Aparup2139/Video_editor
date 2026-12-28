@@ -12,7 +12,7 @@ import { createHistory, putBack, rowOf } from './history.js';
 import { textMoment } from './words.js';
 import { COLOURS, FONTS, MOVES, NO_HIGHLIGHT } from './style.js';
 import { fitting, matches } from './find.js';
-import { FIELDS, FORMATS, GROUPS, formatNeeds, wordsOf } from './formats.js';
+import { FIELDS, FORMATS, GROUPS, formatNeeds, groupOf, wordsOf } from './formats.js';
 import { defaultTrack } from './tracks.js';
 import { findEmptySpot, fitPhoto, loadAll, loadPhoto } from './photos.js';
 import { starterPhotos } from './samples.js';
@@ -244,8 +244,6 @@ for (const [id, { name, note }] of Object.entries(FORMATS)) {
   $('template').append(option);
 }
 if (![...$('template').options].some(option => option.value === settings.template)) settings.template = DEFAULTS.template;
-
-const groupOf = template => FORMATS[template]?.group ?? 'classic';
 
 for (const option of $('template').options) {
   const card = document.createElement('button');

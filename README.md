@@ -25,7 +25,7 @@ Add photos, pick one of 40 templates, and save a vertical video ready for Instag
 
 ## What it does
 
-- **40 templates.** Ten photo templates and thirty viral formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
+- **40 templates.** Six Insta viral reels with their own songs, four basic photo templates and thirty short-video formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
 - **Cuts on the beat.** Add a song and Yaadreel finds its tempo, then times the photo changes to it. Six templates come with a song.
 - **Your words and style.** Change the text, font, colours and text position of each template.
 - **Control over each photo.** Drag to reorder, crop, zoom, and choose how long it stays.
@@ -37,60 +37,87 @@ Add photos, pick one of 40 templates, and save a vertical video ready for Instag
 <details>
 <summary><b>All 40 templates</b></summary>
 
-#### Photo templates
+#### Insta viral reels
+
+Each comes with its own song.
 
 | Template | What it does |
 | --- | --- |
 | Goodbye | Prints, blur and film |
 | The End | Lettered title, film credits |
-| Polaroid drop | Prints drop onto a table |
-| Zoom out | Each photo shrinks into the next |
 | Remember | Big title, rolling credits |
-| Magazine | Pages with headlines |
-| Beat cuts | Hard cuts on the beat |
 | Rewind | Months count back |
 | Word cuts | One word on each cut |
 | Collage | Photos pop into a collage |
 
-#### Viral formats
+#### Basic photo templates
+
+| Template | What it does |
+| --- | --- |
+| Polaroid drop | Prints drop onto a table |
+| Zoom out | Each photo shrinks into the next |
+| Magazine | Pages with headlines |
+| Beat cuts | Hard cuts on the beat |
+
+#### Funny with friends
 
 | Format | What it does |
 | --- | --- |
 | POV | One line, then the reaction |
 | Two-sided skit | You play both people |
 | Breaking news | A headline, then both sides |
-| Day 1, Day 2… | Same shot, new number |
-| Before and after | Wipe to the result |
-| Micro-lesson | One idea, built up line by line |
-| This vs that | Two photos, one winner |
-| Shock number | Big numbers count up |
-| Cliffhanger | Blurred until the end |
-| Guess the price | The tag spins, then stops |
-| Wait for it | A countdown to the payoff |
-| Faceless list | Big numbers, moving captions |
-| Wrong vs right | Side by side, marked |
-| Silent day | Slow shots and a clock |
-| Endless loop | The end is the beginning |
 | React to a post | You, in front of the photo |
-| Street interview | Best answer first |
+| Game mission | Your errands as a video game |
+| A study I made up | Very serious science |
+| What languages? | Each one walks in on the beat |
+| Like I’m not busy | One walk, one long list |
+
+#### This or that
+
+| Format | What it does |
+| --- | --- |
+| This vs that | Two photos, one winner |
+| Wrong vs right | Side by side, marked |
+| Vision vs reality | The pin board, then the truth |
+| Copy the pose | A pose lands, you copy it |
 | 3 levels | Easy, medium, impossible |
 
-#### Trending, December 2026
+#### Big reveal
+
+| Format | What it does |
+| --- | --- |
+| Cliffhanger | Blurred until the end |
+| Wait for it | A countdown to the payoff |
+| Guess the price | The tag spins, then stops |
+| Before and after | Wipe to the result |
+
+#### Lists and numbers
+
+| Format | What it does |
+| --- | --- |
+| Faceless list | Big numbers, moving captions |
+| Shock number | Big numbers count up |
+| Where did it go? | Tap, tap, tap, receipt |
+| Micro-lesson | One idea, built up line by line |
+
+#### Year recap
 
 | Format | What it does |
 | --- | --- |
 | Twelve random days | “I haven’t done much this year” |
-| Photo in a photo | Fall into the next one, forever |
 | Losing our baby faces | Oldest photo to newest |
-| Slow-motion moment | Everything drifts but you |
 | Leaving behind | Each one gets crossed out |
-| Vision vs reality | The pin board, then the truth |
-| Game mission | Your errands as a video game |
-| Copy the pose | A pose lands, you copy it |
-| What languages? | Each one walks in on the beat |
-| Like I’m not busy | One walk, one long list |
-| A study I made up | Very serious science |
-| Where did it go? | Tap, tap, tap, receipt |
+| Day 1, Day 2… | Same shot, new number |
+| Street interview | Best answer first |
+
+#### Calm and cinematic
+
+| Format | What it does |
+| --- | --- |
+| Silent day | Slow shots and a clock |
+| Slow-motion moment | Everything drifts but you |
+| Photo in a photo | Fall into the next one, forever |
+| Endless loop | The end is the beginning |
 
 </details>
 

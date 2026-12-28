@@ -1,6 +1,6 @@
 // Finding a template: by words, and by how many photos there are. No DOM.
 
-import { FORMATS, GROUPS, formatNeeds } from './formats.js';
+import { FORMATS, GROUPS, formatNeeds, groupOf } from './formats.js';
 import { photosNeeded } from './timelines.js';
 import { photoGap } from './tips.js';
 
@@ -24,7 +24,7 @@ const plain = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u03
 // Whether every word typed begins a word somewhere in the template's description.
 export function matches(query, template, name, note) {
   const format = FORMATS[template];
-  const words = plain([name, note, ALSO[template] ?? '', GROUPS[format?.group ?? 'classic'], format?.words.head ?? ''].join(' ')).split(/[^\p{L}\p{N}]+/u);
+  const words = plain([name, note, ALSO[template] ?? '', GROUPS[groupOf(template)], format?.words.head ?? ''].join(' ')).split(/[^\p{L}\p{N}]+/u);
   return plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(typed => words.some(word => word.startsWith(typed)));
 }
 

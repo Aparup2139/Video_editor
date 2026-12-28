@@ -58,7 +58,7 @@ A viral format is a list of shots and a function that draws one of them. This ad
 
 ```js
 postcard: {
-  name: 'Postcards', note: 'One place, one line', group: 'evergreen', sample: [0, 1, 2], needs: aLine,
+  name: 'Postcards', note: 'One place, one line', group: 'friends', sample: [0, 1, 2], needs: aLine,
   words: { head: '', lines: 'the desert\nthe beach\nthe rooftop', end: '' },
   labels: { lines: 'One line for each photo' },
   plan: eachLine(2, 2),
@@ -68,7 +68,7 @@ postcard: {
 | Part | Meaning |
 | --- | --- |
 | `name`, `note` | The title and the line under it on the card |
-| `group` | `evergreen` or `trending`. The names people see are in `GROUPS` |
+| `group` | The section it shows in: `friends`, `versus`, `reveal`, `lists`, `recap` or `calm`. The names people see are in `GROUPS` |
 | `sample` | Which sample photos it shows, by position in `STARTERS` in `samples.js`, counting from 0 |
 | `needs` or `best` | How many photos it wants. `needs` works out an exact number from the words, and `best: [3, 7]` gives a range. Set one, not both |
 | `words` | The sample text for up to three boxes: `head`, `lines` and `end` |
@@ -155,6 +155,5 @@ For code style, follow the file you are in: two spaces, single quotes, semicolon
 
 **Now and then:**
 
-- Rename the trending group in `GROUPS`, in `formats.js`, when its month has passed. The README uses the same heading.
 - To update a library, replace its files in `public/vendor`, then change its version in the README. `libheif.js` and `libheif.wasm` go together.
 - The pictures in `docs` use the landscapes drawn by `samples.js`, which show when the sample photos cannot load. That way they need no photo credits.

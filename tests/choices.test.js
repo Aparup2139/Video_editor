@@ -114,3 +114,13 @@ test('suggests the templates that fit a number of photos, or the closest ones', 
   for (const count of [1, 17, 300]) assert.ok(find(count).templates.length > 0, `${count}`);
   assert.equal(find(300).exact, false);
 });
+
+test('every template has a section, and those with a song share one', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { GROUPS, FORMATS, groupOf } = await import('../public/js/formats.js');
+  const songs = JSON.parse(readFileSync(new URL('../public/tracks/tracks.json', import.meta.url), 'utf8'));
+  const all = [...readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+    .match(/<select id="template"[\s\S]*?<\/select>/)[0].matchAll(/value="(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual([...all, ...Object.keys(FORMATS)].filter(t => groupOf(t) === 'reels').sort(), Object.keys(songs).sort());
+  for (const t of [...all, ...Object.keys(FORMATS)]) assert.ok(groupOf(t) in GROUPS, `${t} is in no section`);
+});
