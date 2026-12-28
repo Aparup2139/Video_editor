@@ -87,7 +87,7 @@ Issues and pull requests are welcome. Please keep it free of a build step and of
 
 - The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
-- [Anybody](https://github.com/Etcetera-Type-Co/Anybody) by The Anybody Project Authors, SIL Open Font License 1.1, in `public/fonts`. `anybody-title.woff2` is a cut-down copy with only the title's letters
+- [Host Grotesk](https://github.com/Element-Type/HostGrotesk) by The Host Grotesk Project Authors, SIL Open Font License 1.1, in `public/fonts`
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
 
 ## License
