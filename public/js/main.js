@@ -615,7 +615,7 @@ $('make').onclick = async () => {
       $('progress').value = value;
       $('phone').style.setProperty('--made', value);
     }, track);
-    file = new File([blob], `recap-reel.${ext}`, { type: blob.type });
+    file = new File([blob], `yaadreel.${ext}`, { type: blob.type });
     const url = URL.createObjectURL(file);
     $('save').href = $('result').src = url;
     $('save').download = file.name;

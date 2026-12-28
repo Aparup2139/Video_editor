@@ -73,7 +73,7 @@ const out = t => 1 - (1 - t) ** 4;
 const FOV = .7, CAMERA = 11;
 const PACE = .2;                  // how fast the drum turns by itself, in radians a second
 const CARDS = 22, SLICES = 9;     // SLICES: layers that make a letter thick
-const TITLE = ['RECAP', 'REEL'];
+const TITLE = ['YAAD', 'REEL'];   // one word, or two lines on a tall screen
 
 // Returns null when the browser has no WebGL2: the page then keeps its plain title.
 export async function createScene(canvas, { calm = false } = {}) {
@@ -116,7 +116,7 @@ export async function createScene(canvas, { calm = false } = {}) {
 
   /* ---------- the title, one texture per letter ---------- */
 
-  await document.fonts.load('900 100px "Anybody Title"', 'RECAP REEL').catch(() => {});
+  await document.fonts.load('900 100px "Anybody Title"', TITLE.join('')).catch(() => {});
   const glyphs = {};
   for (const letter of new Set(TITLE.join(''))) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), px = 256;
@@ -133,7 +133,7 @@ export async function createScene(canvas, { calm = false } = {}) {
 
   // Places the letters on one line, or on two when the screen is tall. `width` is the widest line.
   function layout(tall) {
-    const lines = tall ? TITLE : [TITLE.join(' ')], letters = [];
+    const lines = tall ? TITLE : [TITLE.join('')], letters = [];
     const lengths = lines.map(line => [...line].reduce((sum, l) => sum + (glyphs[l]?.advance ?? .34), 0));
     lines.forEach((line, row) => {
       let x = -lengths[row] / 2;
