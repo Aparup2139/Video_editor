@@ -15,12 +15,16 @@ New to the code? Read [How it works](README.md#how-it-works) first. It takes two
 
 ## Your first change
 
-1. Fork the repository on GitHub, then clone your fork and make a branch:
+New work lands on a branch called `changes`, and moves to `main`, the live site, once it is approved. So start from `changes`, and send your pull request there.
+
+1. Fork the repository on GitHub, then clone your fork and make a branch from the latest `changes`:
 
    ```sh
    git clone https://github.com/YOUR-NAME/Video_editor.git
    cd Video_editor
-   git switch -c my-change
+   git remote add upstream https://github.com/Aparup2139/Video_editor.git
+   git fetch upstream
+   git switch -c my-change --no-track upstream/changes
    ```
 
 2. Start the site, and open <http://localhost:8000>:
@@ -37,14 +41,13 @@ New to the code? Read [How it works](README.md#how-it-works) first. It takes two
    npm test
    ```
 
-5. Commit, push, and open a pull request to `main`. Say what changed and why. For anything you can see, add a screenshot or a short recording.
+5. Commit, push, and open a pull request. GitHub suggests `main` as the base, so change it to `changes`. Say what changed and why. For anything you can see, add a screenshot or a short recording.
 
 Keep each pull request to one thing. If others have merged work since you started, bring your branch up to date before asking for a review:
 
 ```sh
-git remote add upstream https://github.com/Aparup2139/Video_editor.git   # only once
 git fetch upstream
-git merge upstream/main
+git merge upstream/changes
 ```
 
 ## Add a viral format
@@ -144,11 +147,11 @@ For code style, follow the file you are in: two spaces, single quotes, semicolon
 
 ## For maintainers
 
-**Reviewing.** GitHub runs `npm test` on every pull request. For someone's first one, you may need to press "Approve and run workflows". The tests check timing and drawing calls, not how things look, so also open the branch, play the template, and save a video.
+**Reviewing.** Pull requests go to `changes`. If one points to `main`, press Edit beside its title and pick `changes`. GitHub runs `npm test` on every pull request. For someone's first one, you may need to press "Approve and run workflows". The tests check timing and drawing calls, not how things look, so also open the branch, play the template, and save a video.
 
-**When pull requests overlap.** Most conflicts happen in `main.js`, `index.html`, `style.css` and the lists that every template joins. Merge one, then ask the others to merge `main` into their branch.
+**When pull requests overlap.** Most conflicts happen in `main.js`, `index.html`, `style.css` and the lists that every template joins. Merge one, then ask the others to merge `changes` into their branch.
 
-**Publishing.** The site is a Render static site that serves `public` from `main`, so a merge goes live. To undo one, use Revert on the merged pull request.
+**Publishing.** The site is a Render static site that serves `public` from `main`. To publish, open a pull request from `changes` to `main`, try it, and merge it with "Create a merge commit". Squashing or rebasing would make the two branches drift apart. Keep `changes` afterwards. To undo a release, use Revert on the merged pull request, then merge `main` back into `changes`.
 
 **Now and then:**
 
