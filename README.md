@@ -53,7 +53,7 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/audio.js` | Plays the song with the preview and cuts it for the export |
 | `public/js/encode.js` | Encodes the frames to a video file |
 | `public/js/storage.js` | Remembers photos and settings on the device |
-| `public/js/samples.js` | The drawn scenes shown before you add photos |
+| `public/js/samples.js` | The sample photos shown before you add your own (see `public/photos/README.md`) |
 | `public/js/main.js` | The page's controls |
 | `public/js/scene.js` | The 3D drum of photos behind the title, in plain WebGL2 |
 | `public/js/effects.js` | The leaning phone, template carousel and stretching headings |
@@ -92,4 +92,4 @@ Issues and pull requests are welcome. Please keep it free of a build step and of
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). This does not cover the sample photos or songs.

@@ -11,7 +11,7 @@ import { moveItem } from './order.js';
 import { textMoment } from './words.js';
 import { defaultTrack } from './tracks.js';
 import { findEmptySpot, fitPhoto, loadPhoto } from './photos.js';
-import { samplePhotos } from './samples.js';
+import { starterPhotos } from './samples.js';
 import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
 import { createScene } from './scene.js';
@@ -127,7 +127,7 @@ function refresh() {
   selected = Math.min(selected, Math.max(0, n - 1));
 
   $('count').textContent = photos[0]?.sample
-    ? 'These are sample scenes. Add your own photos to replace them.'
+    ? 'These are sample photos. Add your own to replace them.'
     : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. ${openingLine(settings.template)}`
       : 'Add at least two photos.';
   $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n);
@@ -654,7 +654,7 @@ const stored = await loadPhotos();
 for (const { blob, spot, shift } of stored) {
   try { photos.push(await loadPhoto(blob, settings, { spot, shift }, stored.length)); } catch { /* skip what no longer opens */ }
 }
-if (!photos.length) photos = samplePhotos(settings);
+if (!photos.length) photos = await starterPhotos(settings);
 selected = Math.min(1, photos.length - 1); // the first photo has no tile to place
 for (const { value } of $('template').options) {
   const saved = chosen[value] = await loadSong(value);
