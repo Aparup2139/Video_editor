@@ -1,79 +1,102 @@
+<div align="center">
+
 # Yaadreel
 
-Turn your photos into reels, with ten photo templates, thirty viral formats, and music timed to the beat. *Yaad* means memory in Hindi.
+**Turn your photos into reels, right in your browser.**
 
-![The Zoom out template: a sunset shrinks into a blue sky, which shrinks into fog, then into a starry night](docs/demo.gif)
+*Yaad* (याद) means memory in Hindi.
 
-Everything runs in the browser. Photos are never uploaded, and there is no server, no build step and nothing to install.
+[![Tests](https://github.com/Aparup2139/Video_editor/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Aparup2139/Video_editor/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0a6dce)](LICENSE)
+[![Pull requests welcome](https://img.shields.io/badge/pull%20requests-welcome-0a6dce)](CONTRIBUTING.md)
 
-## Features
+[**Open the site**](https://video-editor-ao0k.onrender.com) · [Run it locally](#run-it-locally) · [How it works](#how-it-works) · [Contribute](CONTRIBUTING.md)
 
-- Ten templates: zoom out, Polaroid drop, beat cuts, magazine, Remember (title card and rolling credits), Goodbye (prints, blur burst and film strip), The End (lettered title and film credits), Rewind (month countdown and side credits), Word cuts (one word on each cut) and Collage (photos pop into a collage)
-- Thirty viral Reel formats, from POV and Guess the price to Photo in a photo, each with its own look, sample words and sample reel (see [Viral formats](#viral-formats))
-- Each template keeps its own song, and can ship with a default one (see `public/tracks/README.md`)
-- Shows photos whole or filling the screen, and suggests how many to add
-- Finds an empty patch (sky, fog, water) in each photo for the tile, and lets you move it
-- Saves a 1080 × 1920, 30 fps MP4 ready for Instagram, with your song or without sound
-- Finds the beat of your song and times the photo changes to it
-- 4:3, 4:5 and full-screen 9:16 frames
-- Search for templates, and suggestions that fit the number of photos you added
-- Crop, zoom and time each photo on its own
-- Undo and redo, with the buttons or the keyboard
-- Opens HEIC photos from iPhones in any browser
-- Saves any frame as a 1080 × 1920 cover picture
-- Your own font, text colour, highlight colour and text position for each template
-- Adjustable text, timing and tile size
-- Remembers your photos and settings in your own browser
+<img src="docs/hero.jpg" width="820" alt="The Yaadreel home page: the name in large blue 3D letters, inside a turning ring of photos">
 
-## Viral formats
+</div>
 
-Every card in the picker is a working sample: hover over it, or pick it to play it full size. The formats are made from photos, so the ones creators usually film, such as skits and street interviews, use one still for each line.
+Add photos, pick one of 40 templates, and save a vertical video ready for Instagram. There is no account and no upload: the photos stay on your device, and the video is made there too.
 
-### Viral formats
+<div align="center">
+<img src="docs/templates.gif" width="820" alt="Four templates playing side by side: Polaroid drop, Photo in a photo, Guess the price, and This vs that">
+<br><sub>Polaroid drop, Photo in a photo, Guess the price, and This vs that</sub>
+</div>
 
-| Format | What it does | Photos |
-| --- | --- | --- |
-| POV | One line, then the reaction | 2 to 6 |
-| Two-sided skit | You play both people | depends on the words |
-| Breaking news | A headline, then both sides | depends on the words |
-| Day 1, Day 2… | Same shot, new number | depends on the words |
-| Before and after | Wipe to the result | 3 to 7 |
-| Micro-lesson | One idea, built up line by line | 1 to 3 |
-| This vs that | Two photos, one winner | depends on the words |
-| Shock number | Big numbers count up | depends on the words |
-| Cliffhanger | Blurred until the end | 1 to 3 |
-| Guess the price | The tag spins, then stops | depends on the words |
-| Wait for it | A countdown to the payoff | 2 to 5 |
-| Faceless list | Big numbers, moving captions | depends on the words |
-| Wrong vs right | Side by side, marked | depends on the words |
-| Silent day | Slow shots and a clock | 4 to 10 |
-| Endless loop | The end is the beginning | 4 to 9 |
-| React to a post | You, in front of the photo | depends on the words |
-| Street interview | Best answer first | depends on the words |
-| 3 levels | Easy, medium, impossible | depends on the words |
+## What it does
 
-### Trending, December 2026
+- **40 templates.** Ten photo templates and thirty viral formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
+- **Cuts on the beat.** Add a song and Yaadreel finds its tempo, then times the photo changes to it. Six templates come with a song.
+- **Your words and style.** Change the text, font, colours and text position of each template.
+- **Control over each photo.** Drag to reorder, crop, zoom, and choose how long it stays.
+- **Undo and redo**, with the buttons or the keyboard.
+- **iPhone photos.** HEIC files open even in browsers that cannot read them.
+- **Ready to post.** Saves a 1080 × 1920, 30 fps video, with or without sound, and any frame as a cover picture.
+- **Picks up where you left off.** Your photos and settings are remembered in your own browser.
 
-| Format | What it does | Photos |
-| --- | --- | --- |
-| Twelve random days | “I haven’t done much this year” | 12 |
-| Photo in a photo | Fall into the next one, forever | 8 to 12 |
-| Losing our baby faces | Oldest photo to newest | 8 to 15 |
-| Slow-motion moment | Everything drifts but you | 2 to 5 |
-| Leaving behind | Each one gets crossed out | 1 to 4 |
-| Vision vs reality | The pin board, then the truth | depends on the words |
-| Game mission | Your errands as a video game | depends on the words |
-| Copy the pose | A pose lands, you copy it | depends on the words |
-| What languages? | Each one walks in on the beat | depends on the words |
-| Like I’m not busy | One walk, one long list | 1 to 2 |
-| A study I made up | Very serious science | 1 to 3 |
-| Where did it go? | Tap, tap, tap, receipt | depends on the words |
+<details>
+<summary><b>All 40 templates</b></summary>
 
-To add one, describe its words and shots in `public/js/formats.js`, then draw it in `public/js/viral.js` under the same name. The card, text boxes and photo tip appear by themselves, and `npm test` checks the rest. `sample` picks which starter photos it shows. Draw words with `say`, `write` or `put`, so that they take the visitor's font and colours. If they float over the photo, wrap their height in `moved` and add the format to `MOVES` in `public/js/style.js`; if nothing in it takes the highlight colour, add it to `NO_HIGHLIGHT`. A few search words in `public/js/find.js` help people find it.
+#### Photo templates
+
+| Template | What it does |
+| --- | --- |
+| Goodbye | Prints, blur and film |
+| The End | Lettered title, film credits |
+| Polaroid drop | Prints drop onto a table |
+| Zoom out | Each photo shrinks into the next |
+| Remember | Big title, rolling credits |
+| Magazine | Pages with headlines |
+| Beat cuts | Hard cuts on the beat |
+| Rewind | Months count back |
+| Word cuts | One word on each cut |
+| Collage | Photos pop into a collage |
+
+#### Viral formats
+
+| Format | What it does |
+| --- | --- |
+| POV | One line, then the reaction |
+| Two-sided skit | You play both people |
+| Breaking news | A headline, then both sides |
+| Day 1, Day 2… | Same shot, new number |
+| Before and after | Wipe to the result |
+| Micro-lesson | One idea, built up line by line |
+| This vs that | Two photos, one winner |
+| Shock number | Big numbers count up |
+| Cliffhanger | Blurred until the end |
+| Guess the price | The tag spins, then stops |
+| Wait for it | A countdown to the payoff |
+| Faceless list | Big numbers, moving captions |
+| Wrong vs right | Side by side, marked |
+| Silent day | Slow shots and a clock |
+| Endless loop | The end is the beginning |
+| React to a post | You, in front of the photo |
+| Street interview | Best answer first |
+| 3 levels | Easy, medium, impossible |
+
+#### Trending, December 2026
+
+| Format | What it does |
+| --- | --- |
+| Twelve random days | “I haven’t done much this year” |
+| Photo in a photo | Fall into the next one, forever |
+| Losing our baby faces | Oldest photo to newest |
+| Slow-motion moment | Everything drifts but you |
+| Leaving behind | Each one gets crossed out |
+| Vision vs reality | The pin board, then the truth |
+| Game mission | Your errands as a video game |
+| Copy the pose | A pose lands, you copy it |
+| What languages? | Each one walks in on the beat |
+| Like I’m not busy | One walk, one long list |
+| A study I made up | Very serious science |
+| Where did it go? | Tap, tap, tap, receipt |
+
+</details>
 
 ## Run it locally
 
-The code uses JavaScript modules, so it needs a local server. Opening `index.html` directly will not work.
+You need Git and Python 3. There is nothing to install or build.
 
 ```sh
 git clone https://github.com/Aparup2139/Video_editor.git
@@ -81,77 +104,118 @@ cd Video_editor
 python3 -m http.server 8000 --directory public
 ```
 
-Then open <http://localhost:8000>.
+Open <http://localhost:8000>. Edit a file, reload the page, and you see the change. Opening `index.html` directly will not work, because browsers only load JavaScript modules from a server.
 
-Run the tests with `npm test` (Node 20 or newer, no packages to install).
+To run the tests, use Node 20 or newer:
 
-## Deploy on Render
+```sh
+npm test
+```
 
-**With the Blueprint:** in the Render dashboard, choose New, then Blueprint, and pick this repository. `render.yaml` holds the settings.
+## How it works
 
-**By hand:** choose New, then Static Site, pick this repository, leave the build command empty, and set the publish directory to `public`.
+Yaadreel is plain HTML, CSS and JavaScript. Everything the site serves is in `public/`.
 
-Any other static host works too. Serve the `public` folder over HTTPS, because browsers only allow video encoding on secure pages.
+```mermaid
+flowchart LR
+  A[Photos] --> B[photos.js<br>open and resize]
+  S[Song] --> T[beats.js<br>find the beat]
+  B --> D[templates.js<br>drawFrame]
+  T --> L[timelines.js, formats.js<br>what shows when]
+  L --> D
+  D --> P[Preview on the page]
+  D --> E[encode.js<br>MP4]
+```
 
-## How the code is laid out
+The one idea to know: **a template is a function that draws a single moment.** `drawFrame` in `templates.js` gets a time in seconds and draws that frame on a canvas. The preview and the export both call it, so what you see is what you save.
 
-| File | What it does |
+<details>
+<summary><b>What each file does</b></summary>
+
+All of these are in `public/js`. Files marked ✓ are calculations that never touch the page, which makes them the easiest to read and test.
+
+| File | What it does | |
+| --- | --- | --- |
+| **The page** | | |
+| `main.js` | Connects the controls, photos, preview and export | |
+| `scene.js` | The ring of photos and the 3D title, in plain WebGL2 | |
+| `effects.js` | The leaning phone, the template carousel and the moving headings | |
+| **Timing** | | |
+| `motion.js` | The settings and their defaults, easing, and the Zoom out camera | ✓ |
+| `timelines.js` | When each photo shows in the photo templates | ✓ |
+| `formats.js` | The viral formats: words, photos and timing | ✓ |
+| `beats.js` | Finds the tempo and first beat of a song | ✓ |
+| **Drawing** | | |
+| `templates.js` | `drawFrame`, and how each photo template looks | |
+| `viral.js` | How each viral format looks | |
+| `render.js` | Draws Zoom out, crops, and picks the right size of each photo | |
+| `brush.js` | Drawing helpers the templates share | |
+| `style.js` | The visitor's font, colours and text position | ✓ |
+| **Photos and songs** | | |
+| `photos.js` | Opens photos and finds an empty spot in each | |
+| `heic.js`, `heic-worker.js` | Turn HEIC photos into JPGs where the browser cannot open them | |
+| `samples.js` | The sample photos shown before you add your own | |
+| `audio.js` | Plays the song and cuts it for the export | |
+| `tracks.js` | Decides whether a template's default song plays | ✓ |
+| **Export** | | |
+| `encode.js` | Turns the frames into a video file | |
+| `quality.js` | Decides how finely each frame is encoded | ✓ |
+| **Small jobs** | | |
+| `find.js` | Template search and suggestions | ✓ |
+| `tips.js` | How many photos suit a template | ✓ |
+| `words.js` | Fills in your name, and finds when each text shows | ✓ |
+| `history.js` | Undo and redo | ✓ |
+| `order.js` | Moves a photo in the list | ✓ |
+| `storage.js` | Remembers photos, songs and settings on the device | |
+
+</details>
+
+<details>
+<summary><b>The rest of the repository</b></summary>
+
+| Path | What is in it |
 | --- | --- |
-| `public/js/motion.js` | The movement: timing, easing and camera path. No DOM, covered by tests |
-| `public/js/render.js` | Draws one frame of the zoom-out template |
-| `public/js/timelines.js` | The timing of each template. No DOM, covered by tests |
-| `public/js/templates.js` | Draws one frame of whichever template is picked |
-| `public/js/formats.js` | The viral formats: their words, photos and timing. No DOM, covered by tests |
-| `public/js/viral.js` | Draws one frame of a viral format |
-| `public/js/style.js` | The visitor's font, colours and text position. No DOM, covered by tests |
-| `public/js/find.js` | Template search and suggestions. No DOM, covered by tests |
-| `public/js/brush.js` | Drawing helpers shared by every template |
-| `public/js/photos.js` | Loads images and finds the empty spot |
-| `public/js/heic.js`, `heic-worker.js` | Turn HEIC photos into JPGs where the browser cannot open them |
-| `public/js/history.js` | Undo and redo. No DOM, covered by tests |
-| `public/js/beats.js` | Finds the tempo and first beat of a song. No DOM, covered by tests |
-| `public/js/audio.js` | Plays the song with the preview and cuts it for the export |
-| `public/js/encode.js` | Encodes the frames to a video file |
-| `public/js/quality.js` | Decides how finely each frame is encoded. No DOM, covered by tests |
-| `public/js/storage.js` | Remembers photos and settings on the device |
-| `public/js/samples.js` | The sample photos shown before you add your own (see `public/photos/README.md`) |
-| `public/js/main.js` | The page's controls |
-| `public/js/scene.js` | The 3D drum of photos behind the title, in plain WebGL2 |
-| `public/js/effects.js` | The leaning phone, template carousel and stretching headings |
+| `public/index.html` | The page and all its controls |
+| `public/css/style.css` | The look. The page's colours are the variables at the top |
+| `public/photos` | Sample photos, with a [guide](public/photos/README.md) |
+| `public/tracks` | Default songs, with a [guide](public/tracks/README.md) |
+| `public/fonts` | Host Grotesk and Inter |
+| `public/vendor` | The two outside libraries: mp4-muxer and libheif |
+| `tests` | The tests that `npm test` runs |
+| `docs` | The pictures in this file |
+| `CONTRIBUTING.md` | How to change things, step by step |
+| `render.yaml` | Hosting settings for Render |
+| `.github/workflows/test.yml` | Runs the tests on every pull request |
 
-The preview and the export both use `drawFrame` from `templates.js`, so what you see is what you save.
-
-### How the page moves
-
-The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours are the variables at the top of `style.css`, and the title's two blues are in `scene.js`. All of it is decoration. Visitors whose system asks for reduced motion get a slowly turning drum and nothing else, until they press "Turn on all animation". The drum can be paused, and browsers without WebGL2 get a plain title.
-
-### How the zoom works
-
-The camera starts exactly on the tile, where the previous photo fills the screen, and pulls back to the whole photo. The scale follows a log curve, so the zoom feels even at every size: a fast pull, then a long glide. The camera stays centred on the tile for as long as it can without showing past the photo's edge.
-
-To change the feel, edit the keyframes at the top of `motion.js`.
+</details>
 
 ## Browser support
 
-| Browser | Export |
+| Browser | What it saves |
 | --- | --- |
-| Browsers with WebCodecs H.264 encoding, such as Chrome and Edge | MP4, usually faster than real time |
-| Others | Recorded in real time, as MP4 or WebM depending on the browser |
+| Can encode H.264 with WebCodecs, such as Chrome and Edge | MP4, usually faster than real time |
+| Others | MP4 or WebM, recorded in real time. Instagram may refuse WebM |
 
-Where the browser cannot open HEIC photos, a decoder is fetched the first time one is added (about 1.5 MB, less if the server compresses it). The photos still never leave the device.
+Browsers without WebGL2 show a plain title. Visitors whose device asks for less motion get a calmer page, with a button to turn the animation on.
 
-## Contributing
+## Contribute
 
-Issues and pull requests are welcome. Please keep it free of a build step and of runtime dependencies beyond the vendored muxer and HEIC decoder, and run `npm test` before opening a pull request.
+New templates, fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first change, with steps for adding a template, song, photo or setting. To report a bug or suggest something, [open an issue](https://github.com/Aparup2139/Video_editor/issues).
 
-## Credits
+Made by [Aparup](https://github.com/Aparup2139) and [Avash](https://github.com/coverdrive822-hash), with [everyone who has contributed](https://github.com/Aparup2139/Video_editor/graphs/contributors).
 
-- The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
-- [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
-- [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) by struktur AG, LGPL 3, as built by [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7, unmodified, in `public/vendor/libheif`
-- [Host Grotesk](https://github.com/Element-Type/HostGrotesk) by The Host Grotesk Project Authors, SIL Open Font License 1.1, in `public/fonts`
-- [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
+## Host your own
 
-## License
+On [Render](https://render.com), choose New, then Blueprint, and pick your copy of this repository. `render.yaml` holds the settings.
 
-[MIT](LICENSE). This does not cover the sample photos or songs, or the HEIC decoder in `public/vendor/libheif`, which is LGPL 3.
+Any static host works. Serve the `public` folder with no build command, over HTTPS, because browsers only allow video encoding on secure pages.
+
+## Credits and license
+
+The code is under the [MIT License](LICENSE). That does not cover the sample photos, the songs, the fonts or the HEIC decoder.
+
+- The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and uses none of their photos or music.
+- [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT
+- [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) by struktur AG, LGPL 3, unmodified, as built by [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7
+- [Host Grotesk](https://github.com/Element-Type/HostGrotesk) and [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1
+- Sample photos: see [their sources](public/photos/README.md). Some are not known yet, so replace the photos and songs if you host your own copy.
