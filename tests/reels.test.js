@@ -5,6 +5,8 @@ import { detectBeats } from '../public/js/beats.js';
 import { FIELDS, FORMATS, formatNeeds, shotAt, shotsOf } from '../public/js/formats.js';
 import { DEFAULTS } from '../public/js/motion.js';
 import { moveItem } from '../public/js/order.js';
+import { loadAll } from '../public/js/photos.js';
+import { copyFor } from '../public/js/render.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
 import { STARTERS } from '../public/js/samples.js';
@@ -159,4 +161,23 @@ test('viral formats show every photo they ask for, cut on half beats, and surviv
       drawFrame(ctx, 270, 480, time, Array(n).fill({ w: 900, h: 600, spot: [.5, .5], shift: .5, mips: [{ width: 900, height: 600 }] }), blank);
     }
   }
+});
+
+test('photos open a few at a time, stay in order, and one that fails leaves the rest', async () => {
+  let open = 0, most = 0, told = 0;
+  const load = async n => {
+    most = Math.max(most, ++open);
+    await new Promise(done => setTimeout(done, (7 - n) * 2));
+    open--;
+    if (n === 3) throw new Error('no longer opens');
+    return n * 10;
+  };
+  assert.deepEqual(await loadAll([1, 2, 3, 4, 5, 6], load, () => told++), [10, 20, null, 40, 50, 60]);
+  assert.ok(most > 1 && most <= 4 && told === 6, `${most} at once, told ${told}`);
+});
+
+test('draws from the smallest copy that is still sharp, also for a photo that was enlarged', () => {
+  const photo = { w: 600, mips: [2160, 600, 300, 150].map(width => ({ width })) };
+  const pick = (width, target) => { const { source, k } = copyFor(photo, width, target); return [source.width, k]; };
+  assert.deepEqual([pick(600, 1080), pick(600, 500), pick(600, 140), pick(600, 5000)], [[2160, 3.6], [600, 1], [150, .25], [2160, 3.6]]);
 });

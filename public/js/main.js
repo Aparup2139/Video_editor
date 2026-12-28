@@ -11,7 +11,7 @@ import { moveItem } from './order.js';
 import { textMoment } from './words.js';
 import { FIELDS, FORMATS, GROUPS, formatNeeds, wordsOf } from './formats.js';
 import { defaultTrack } from './tracks.js';
-import { findEmptySpot, fitPhoto, loadPhoto } from './photos.js';
+import { findEmptySpot, fitPhoto, loadAll, loadPhoto } from './photos.js';
 import { starterPhotos } from './samples.js';
 import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
@@ -336,7 +336,11 @@ words.addEventListener('focusout', e => {
   if (resume) setPlaying(true);
 });
 
-function thumbnail(photo, i) {
+// The strip is rebuilt on every change, even a typed letter, so its pictures are kept.
+const pictures = new WeakMap();
+function thumbPicture(photo) {
+  const key = `${settings.shape} ${photo.shift}`, kept = pictures.get(photo);
+  if (kept?.key === key) return kept.canvas;
   const canvas = document.createElement('canvas'), crop = cropOf(photo, settings.shape);
   canvas.width = 184;
   canvas.height = 138;
@@ -344,11 +348,15 @@ function thumbnail(photo, i) {
   const h = Math.min(crop.h, crop.w * .75), w = h / .75;
   canvas.getContext('2d').drawImage(mip,
     (crop.x + (crop.w - w) / 2) * k, (crop.y + (crop.h - h) / 2) * k, w * k, h * k, 0, 0, 184, 138);
+  pictures.set(photo, { key, canvas });
+  return canvas;
+}
 
+function thumbnail(photo, i) {
   const number = document.createElement('b');
   number.textContent = i + 1;
   const button = document.createElement('button');
-  button.append(canvas, number);
+  button.append(thumbPicture(photo), number);
   button.setAttribute('aria-pressed', i === selected);
   button.setAttribute('aria-label', `Photo ${i + 1}`);
   button.onclick = () => { selected = i; refresh(); jumpToSelected(); };
@@ -420,14 +428,12 @@ async function addFiles(files) {
   busy = true;
   refresh();
   say('Reading your photos…');
-  const added = [];
-  let failed = 0;
   const count = (photos[0]?.sample ? 0 : photos.length) + files.length;
   if (count > files.length) photos = photos.map(p => fitPhoto(p, settings, count));
-  for (const f of files) {
-    try { added.push(await loadPhoto(f, settings, {}, count)); } catch { failed++; }
-    say(`Reading your photos… ${added.length + failed} of ${files.length}`);
-  }
+  let read = 0;
+  const added = (await loadAll(files, f => loadPhoto(f, settings, {}, count),
+    () => say(`Reading your photos… ${++read} of ${files.length}`))).filter(Boolean);
+  const failed = files.length - added.length;
   busy = false;
   if (added.length) {
     if (photos[0]?.sample) photos = [];
@@ -734,9 +740,8 @@ for (const id of ['scene', 'picker', 'view']) watcher.observe($(id));
 refresh();
 say('Reading your photos…');
 const stored = await loadPhotos();
-for (const { blob, spot, shift } of stored) {
-  try { photos.push(await loadPhoto(blob, settings, { spot, shift }, stored.length)); } catch { /* skip what no longer opens */ }
-}
+// What no longer opens is skipped.
+photos = (await loadAll(stored, ({ blob, spot, shift }) => loadPhoto(blob, settings, { spot, shift }, stored.length))).filter(Boolean);
 if (!photos.length) photos = await starterPhotos(settings);
 selected = Math.min(1, photos.length - 1); // the first photo has no tile to place
 coverflow.centre([...$('picker').children].find(card => card.value === settings.template), false);

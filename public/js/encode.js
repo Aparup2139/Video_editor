@@ -62,6 +62,20 @@ async function encodeSound(muxer, music, config) {
   encoder.close();
 }
 
+// Lets the page handle clicks and repaint. Timers would do, but browsers slow them to one a second
+// in a tab that is not showing, and to 4 ms each elsewhere.
+const bell = new MessageChannel();
+const breathe = () => new Promise(done => {
+  bell.port1.onmessage = done;
+  bell.port2.postMessage(0);
+});
+
+// Waits until the encoder has worked off some of its queue, or has failed.
+const roomIn = encoder => new Promise(done => {
+  const timer = setTimeout(done, 100); // for browsers without the event
+  encoder.addEventListener('dequeue', () => { clearTimeout(timer); done(); }, { once: true });
+});
+
 async function encodeMp4(canvas, draw, length, config, onProgress, music) {
   const sound = music && await audioConfig();
   const muxer = new Muxer({
@@ -75,6 +89,7 @@ async function encodeMp4(canvas, draw, length, config, onProgress, music) {
   encoder.configure(config);
 
   const frames = Math.round(length * FPS);
+  let rested = performance.now();
   for (let i = 0; i < frames; i++) {
     if (failure) throw failure;
     draw(i / FPS);
@@ -82,8 +97,11 @@ async function encodeMp4(canvas, draw, length, config, onProgress, music) {
     encoder.encode(frame, { keyFrame: i % 60 === 0 });
     frame.close();
     onProgress(i / frames);
-    // Let the page breathe, and wait when the encoder falls behind.
-    do await new Promise(done => setTimeout(done)); while (encoder.encodeQueueSize > 4 && !failure);
+    while (encoder.encodeQueueSize > 4 && !failure) await roomIn(encoder);
+    if (performance.now() - rested > 12) {
+      await breathe();
+      rested = performance.now();
+    }
   }
   await encoder.flush();
   if (failure) throw failure;

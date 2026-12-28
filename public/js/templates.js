@@ -521,7 +521,7 @@ export function drawFrame(ctx, W, H, time, photos, settings) {
   if (!draw || !photos.length) return drawZoom(ctx, W, H, time, photos, settings);
   ctx.save();
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = 'low'; // the copies are already smooth and close to the right size
   // Black behind everything: a wide picture leaves bars that must not keep the last frame.
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
