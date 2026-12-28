@@ -71,11 +71,12 @@ const mix = (a, b, t) => a + (b - a) * t;
 const out = t => 1 - (1 - t) ** 4;
 
 const FOV = .7, CAMERA = 11;
+const PACE = .2;                  // how fast the drum turns by itself, in radians a second
 const CARDS = 22, SLICES = 9;     // SLICES: layers that make a letter thick
 const TITLE = ['RECAP', 'REEL'];
 
 // Returns null when the browser has no WebGL2: the page then keeps its plain title.
-export async function createScene(canvas, { still = false } = {}) {
+export async function createScene(canvas, { calm = false } = {}) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
 
@@ -151,14 +152,14 @@ export async function createScene(canvas, { still = false } = {}) {
   function setPictures(sources) {
     for (const p of pictures) gl.deleteTexture(p.texture);
     pictures = sources.map(source => ({ texture: texture(source), ratio: clamp(source.width / source.height, .56, 1.6) }));
-    if (still) requestAnimationFrame(draw);
+    if (!frame) draw();
   }
 
   /* ---------- pointer, drag and scroll ---------- */
 
   let width = 1, height = 1, title = layout(false), tall = false;
   let aimX = 0, aimY = 0, lookX = 0, lookY = 0; // where the pointer asks to look, and where the camera has got to
-  let spin = 0, speed = .22, dragging = null, dive = 0;
+  let spin = 0, speed = PACE, frame = 0, before = 0, dragging = null, dive = 0;
   const born = performance.now();
 
   function resize() {
@@ -170,7 +171,7 @@ export async function createScene(canvas, { still = false } = {}) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     tall = width / height < .95;
     title = layout(tall);
-    if (still) draw();
+    if (!frame) draw();
   }
   new ResizeObserver(resize).observe(canvas);
 
@@ -199,7 +200,7 @@ export async function createScene(canvas, { still = false } = {}) {
 
   const FACE = [.03, .25, .54], SIDE = [.42, .74, .98]; // the letters' front, and their thickness
   function draw(now = performance.now()) {
-    const age = still ? 10 : (now - born) / 1000, time = still ? 0 : now / 1000;
+    const age = calm ? 10 : (now - born) / 1000, time = now / 1000;
     const aspect = width / height;
     const across = 2 * CAMERA * Math.tan(FOV / 2) * aspect; // how much of the world is visible at the title
     const arrive = out(clamp(age / 2.2));
@@ -215,13 +216,15 @@ export async function createScene(canvas, { still = false } = {}) {
 
     // Photos: a tilted drum, which unrolls into a tunnel as the page scrolls.
     const radius = tall ? across * .74 : Math.min(across * .41, 6.2), size = tall ? .8 : 1.22;
+    // On wide, short screens the drum is flatter, so that the near photos stay in view.
+    const deep = tall ? .92 : clamp(1.55 / aspect, .6, .97);
     // Tilted so that the near side passes above the word and the far side below it.
-    const tilt = chain(move(0, tall ? .5 : -.12, 0), turnZ(tall ? .16 : .12), turnX(tall ? -.88 : -.31));
+    const tilt = chain(move(0, tall ? .5 : (1 - deep) * 1.9 - .15, 0), turnZ(tall ? .16 : .12), turnX(tall ? -.88 : -.31));
     for (let i = 0; i < CARDS && pictures.length; i++) {
       const picture = pictures[i % pictures.length], share = i / CARDS;
       const angle = share * Math.PI * 2 + spin, wave = Math.sin(i * 2.4 + time * .7) * .16;
       const r = radius * mix(.1, 1, arrive);
-      const p = [Math.sin(angle) * r, wave, Math.cos(angle) * r * (tall ? .92 : 1)];
+      const p = [Math.sin(angle) * r, wave, Math.cos(angle) * r * deep];
       const h = size * (.86 + .28 * ((i * 7) % 5) / 4), w = h * picture.ratio;
 
       // In the tunnel each card hangs on the wall and rushes past the camera.
@@ -239,7 +242,7 @@ export async function createScene(canvas, { still = false } = {}) {
     // The title: each letter is a stack of slices, darker towards the back.
     const fit = Math.min(across * (tall ? .88 : .76) / title.width, tall ? 2.4 : 2.9);
     title.letters.forEach((l, i) => {
-      const enter = still ? 1 : out(clamp((age - .25 - i * .07) / 1.5));
+      const enter = out(clamp((age - .25 - i * .07) / 1.5));
       const near = Math.exp(-(((l.x * fit - lookX * across * .5) / 1.7) ** 2));
       const away = smooth(.05, .62, dive), sideways = (l.x * fit) * away * 2.2;
       const model = chain(
@@ -261,13 +264,14 @@ export async function createScene(canvas, { still = false } = {}) {
     for (const item of queue.sort((a, b) => a.z - b.z)) item.run();
   }
 
-  let frame = 0, before = 0;
   function loop(now) {
     const step = Math.min(.05, (now - before) / 1000);
     before = now;
-    lookX += (aimX - lookX) * Math.min(1, step * 4);
-    lookY += (aimY - lookY) * Math.min(1, step * 4);
-    if (!dragging) speed += ((speed < 0 ? -.22 : .22) - speed) * Math.min(1, step * 1.4);
+    if (!calm) {
+      lookX += (aimX - lookX) * Math.min(1, step * 4);
+      lookY += (aimY - lookY) * Math.min(1, step * 4);
+    }
+    if (!dragging) speed += ((speed < 0 ? -PACE : PACE) - speed) * Math.min(1, step * 1.4);
     spin += speed * step;
     draw(now);
     frame = requestAnimationFrame(loop);
@@ -278,9 +282,8 @@ export async function createScene(canvas, { still = false } = {}) {
     setPictures,
     draw,
     // 0 at the top of the page, 1 when the hero has scrolled away.
-    setDive(value) { if (!still) { speed += (value - dive) * 2.5; dive = value; } },
+    setDive(value) { if (!calm) { speed += (value - dive) * 2.5; dive = value; } },
     run(wanted) {
-      if (still) return;
       if (wanted && !frame) { before = performance.now(); frame = requestAnimationFrame(loop); }
       if (!wanted && frame) { cancelAnimationFrame(frame); frame = 0; }
     },

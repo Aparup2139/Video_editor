@@ -2,7 +2,8 @@
 // and template cards in a coverflow.
 // All of it is decoration: every control works the same with this file's effects switched off.
 
-export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Set by the script in index.html: the visitor's own choice, or else what their system asks for.
+export const calm = document.documentElement.classList.contains('calm');
 const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /* ---------- headings whose letters widen under the pointer ---------- */
@@ -48,10 +49,10 @@ export function startEffects() {
       if (isIntersecting) target.classList.add('in');
     }
   }, { rootMargin: '0px 0px 60px 0px' });
-  if (!still) document.body.classList.add('moving');
+  if (!calm) document.body.classList.add('moving');
   for (const el of document.querySelectorAll('.panel, [data-stretch]')) seen.observe(el);
 
-  if (still || !mouse) return;
+  if (calm || !mouse) return;
   addEventListener('pointermove', e => {
     pointer = { x: e.clientX, y: e.clientY };
     if (!queued) { queued = true; requestAnimationFrame(stretch); }
@@ -83,7 +84,7 @@ export function startPhone(phone) {
     slice.style.transform = `translateZ(${-i * 1.6}px)`;
     phone.prepend(slice);
   }
-  if (still) return;
+  if (calm) return;
   let x = 0, y = 0, vx = 0, vy = 0, live = false, frame = 0;
   const step = now => {
     const box = phone.parentElement.getBoundingClientRect();
@@ -114,7 +115,7 @@ export function startCoverflow(picker) {
       const d = (card.offsetLeft + card.offsetWidth / 2 - middle) / card.offsetWidth, far = Math.min(4, Math.abs(d));
       const near = Math.max(0, 1 - far), side = Math.max(-1, Math.min(1, d));
       card.style.zIndex = 20 - Math.round(far * 4);
-      card.firstElementChild.style.transform = still ? '' :
+      card.firstElementChild.style.transform = calm ? '' :
         `perspective(1000px) translateX(${-side * Math.max(0, far - .6) * 20}%) translateZ(${near * 70 - far * 55}px) rotateY(${-side * 42}deg)`;
       card.style.setProperty('--near', near.toFixed(3));
     }
@@ -128,7 +129,7 @@ export function startCoverflow(picker) {
   return {
     // Brings a card to the middle without moving the page up or down.
     centre(card, smooth = true) {
-      picker.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - picker.clientWidth / 2, behavior: smooth && !still ? 'smooth' : 'instant' });
+      picker.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - picker.clientWidth / 2, behavior: smooth && !calm ? 'smooth' : 'instant' });
     },
   };
 }

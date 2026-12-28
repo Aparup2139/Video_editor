@@ -62,7 +62,7 @@ The preview and the export both use `drawFrame` from `templates.js`, so what you
 
 ### How the page moves
 
-The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours are the variables at the top of `style.css`, and the title's two blues are in `scene.js`. All of it is decoration. Visitors who ask for reduced motion get a still page, and browsers without WebGL2 get a plain title.
+The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours are the variables at the top of `style.css`, and the title's two blues are in `scene.js`. All of it is decoration. Visitors whose system asks for reduced motion get a slowly turning drum and nothing else, until they press "Turn on all animation". The drum can be paused, and browsers without WebGL2 get a plain title.
 
 ### How the zoom works
 
