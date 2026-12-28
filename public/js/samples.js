@@ -2,7 +2,13 @@
 
 import { loadPhoto, makePhoto } from './photos.js';
 
-export const STARTERS = ['canyon.jpg', 'beach.jpg', 'rooftop.jpg', 'meadow.jpg', 'tyres.jpg', 'bikes.jpg', 'water.jpg', 'arcade.jpg'];
+export const STARTERS = [
+  'canyon.jpg', 'beach.jpg', 'rooftop.jpg', 'meadow.jpg', 'tyres.jpg', 'bikes.jpg', 'water.jpg',
+  'arcade.jpg', 'friends.jpg', 'cliffs.jpg', 'cablecar.jpg', 'falls.jpg', 'silhouettes.jpg', 'ridge.jpg',
+  'morning.jpg', 'mist.jpg', 'snowpeak.jpg', 'quads.jpg', 'jump.jpg', 'summit.jpg', 'mirror.jpg',
+  'passports.jpg', 'roadtrip.jpg', 'departures.jpg', 'trail.jpg', 'pisa.jpg', 'dusk.jpg', 'sky.jpg',
+  'cats.jpg', 'flight.jpg', 'ledge.jpg', 'selfie.jpg', 'jeep.jpg',
+];
 
 export async function starterPhotos(settings) {
   try {
