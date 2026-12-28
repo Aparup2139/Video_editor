@@ -1,5 +1,5 @@
 // The 3D drum behind the title: photos circle the word like pictures in a zoetrope.
-// Plain WebGL2, no library. Everything is a quad: photo cards, and letters stacked into thin blocks.
+// Plain WebGL2, no library. Everything is a quad: photo cards, and letters that work as windows onto the photos.
 
 const VERTEX = `#version 300 es
 in vec2 at;                      // -0.5 to 0.5
@@ -27,13 +27,29 @@ in float facing, depth;
 uniform sampler2D picture;
 uniform vec2 size, haze;         // haze: the depths where a card starts and ends fading
 uniform vec4 ink;                // letters: colour and strength. Cards: strength only
-uniform float glyph;
+uniform float glyph;             // 0: a card, 1: a letter's edge, 2: a letter's front
+uniform sampler2D fillA, fillB;  // the photo in the title, and the one coming next
+uniform vec4 place;              // where this letter sits in the whole word: x, y, width, height
+uniform vec4 frameA, frameB;     // the part of each photo behind the word: x, y, width, height
+uniform float change;            // 0 to 1, from the first photo to the next
 out vec4 color;
 void main() {
   vec4 texel = texture(picture, uv);
   if (glyph > .5) {
     float a = texel.a * ink.a;
-    color = vec4(ink.rgb * a, a);
+    vec3 paint = ink.rgb;
+    if (glyph > 1.5) {
+      vec2 spot = place.xy + uv * place.zw;
+      // The next photo washes in softly from the left.
+      float wash = smoothstep(0., 1., change * 2. - spot.x);
+      paint = mix(texture(fillA, frameA.xy + spot * frameA.zw).rgb, texture(fillB, frameB.xy + spot * frameB.zw).rgb, wash);
+      // White and pale parts would vanish into the sky, so they turn blue. Strong colours stay, a little deeper.
+      float light = dot(paint, vec3(.3, .59, .11)), top = max(paint.r, max(paint.g, paint.b));
+      float pale = smoothstep(.35, .8, light) * (1. - smoothstep(.25, .6, (top - min(paint.r, min(paint.g, paint.b))) / max(top, .01)));
+      paint = max(mix(vec3(light), pow(paint, vec3(1.2)), 1.25), 0.) * mix(1., .8, smoothstep(.45, .9, light));
+      paint = mix(paint, mix(vec3(.03, .3, .68), vec3(.13, .52, .93), light), pale * .88);
+    }
+    color = vec4(paint * a, a);
     return;
   }
   vec2 q = abs((uv - .5) * size) - size * .5 + .09;
@@ -73,7 +89,8 @@ const out = t => 1 - (1 - t) ** 4;
 const FOV = .7, CAMERA = 11;
 const PACE = .2;                  // how fast the drum turns by itself, in radians a second
 const FONT = '"Host Grotesk", Inter, sans-serif', TRACKING = -.03; // extra space after a letter, in ems
-const CARDS = 22, SLICES = 8;     // SLICES: layers that give a letter its slim edge
+const CARDS = 22, SLICES = 4;     // SLICES: layers that give a letter its slim edge
+const SHOWN = 5.2, BLEND = 2.4;   // seconds each photo fills the title, and how much of that is spent changing to the next
 const TITLE = ['Yaad', 'reel'];   // one word, or two lines on a tall screen
 
 // Returns null when the browser has no WebGL2: the page then keeps its plain title.
@@ -91,7 +108,7 @@ export async function createScene(canvas, { calm = false } = {}) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
-  const u = Object.fromEntries(['view', 'model', 'size', 'bend', 'haze', 'ink', 'glyph'].map(n => [n, gl.getUniformLocation(program, n)]));
+  const u = Object.fromEntries(['view', 'model', 'size', 'bend', 'haze', 'ink', 'glyph', 'fillA', 'fillB', 'place', 'frameA', 'frameB', 'change'].map(n => [n, gl.getUniformLocation(program, n)]));
 
   // One strip of 12 columns, enough for a card to bend smoothly.
   const strip = [];
@@ -147,7 +164,7 @@ export async function createScene(canvas, { calm = false } = {}) {
         x += advance;
       }
     });
-    return { letters, width: Math.max(...lengths) };
+    return { letters, width: Math.max(...lengths), height: (lines.length - 1) * .8 + 1 };
   }
 
   /* ---------- the cards ---------- */
@@ -159,11 +176,37 @@ export async function createScene(canvas, { calm = false } = {}) {
     if (!frame) draw();
   }
 
+  // The photos seen through the title, larger than the cards because the word is wide.
+  let fills = [];
+  function setFills(sources) {
+    for (const f of fills) gl.deleteTexture(f.texture);
+    fills = sources.map(source => ({ texture: texture(source), ratio: source.width / source.height }));
+    if (!frame) draw();
+  }
+
+  // Picks the photo in the title and the next one, each drifting slowly while it shows.
+  function fillTitle(time, ratio) {
+    const turn = time / SHOWN, index = Math.floor(turn), change = clamp((turn % 1 - (1 - BLEND / SHOWN)) / (BLEND / SHOWN));
+    [[u.frameA, 0], [u.frameB, 1]].forEach(([target, next], unit) => {
+      const fill = fills[(index + next) % fills.length];
+      gl.activeTexture(gl.TEXTURE1 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, fill.texture);
+      // Seconds since this photo began to appear, so its drift carries on through the change.
+      const seen = calm ? 0 : (turn - index - next) * SHOWN + BLEND;
+      const zoom = .8 + .016 * seen, wide = Math.min(1, ratio / fill.ratio) * zoom, high = Math.min(1, fill.ratio / ratio) * zoom;
+      gl.uniform4f(target, (1 - wide) / 2, (1 - high) * .45, wide, high);
+    });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(u.fillA, 1);
+    gl.uniform1i(u.fillB, 2);
+    gl.uniform1f(u.change, change * change * (3 - 2 * change));
+  }
+
   /* ---------- pointer, drag and scroll ---------- */
 
   let width = 1, height = 1, title = layout(false), tall = false;
   let aimX = 0, aimY = 0, lookX = 0, lookY = 0; // where the pointer asks to look, and where the camera has got to
-  let spin = 0, speed = PACE, frame = 0, before = 0, dragging = null, dive = 0;
+  let spin = 0, speed = PACE, frame = 0, before = 0, dragging = null, dive = 0, diveAim = 0;
   const born = performance.now();
 
   function resize() {
@@ -202,12 +245,12 @@ export async function createScene(canvas, { calm = false } = {}) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, strip.length / 2);
   }
 
-  const FACE = [1, 1, 1], EDGE = [.1, .43, .8]; // the letters' front, and their slim edge
+  const FACE = [.04, .16, .29], EDGE = [.05, .2, .38]; // a letter's front until the photos load, and its slim edge
   function draw(now = performance.now()) {
     const age = calm ? 10 : (now - born) / 1000, time = now / 1000;
     const aspect = width / height;
     const across = 2 * CAMERA * Math.tan(FOV / 2) * aspect; // how much of the world is visible at the title
-    const arrive = out(clamp(age / 2.2));
+    const arrive = out(clamp(age / 2.8));
     const tunnel = smooth(.08, .75, dive);
     const camera = chain(lens(FOV, aspect, .1, 80), turnX(lookY * .09 * (1 - tunnel)), turnY(lookX * .16), move(-lookX * .5, lookY * .3, -CAMERA));
 
@@ -244,19 +287,21 @@ export async function createScene(canvas, { calm = false } = {}) {
     }
 
     const fit = Math.min(across * (tall ? .84 : .7) / title.width, tall ? 2.5 : 2.75);
+    if (fills.length) fillTitle(time, title.width / title.height);
     title.letters.forEach((l, i) => {
-      const enter = out(clamp((age - .25 - i * .07) / 1.5));
+      const enter = out(clamp((age - .2 - i * .08) / 2.1));
       const near = Math.exp(-(((l.x * fit - lookX * across * .5) / 1.7) ** 2));
       const away = smooth(.05, .62, dive), sideways = (l.x * fit) * away * 2.2;
       const model = chain(
-        move(l.x * fit + sideways, l.y * fit + (l.y || (i % 2 ? .5 : -.5)) * away * 3 + (tall ? .4 : .3), mix(-26, 0, enter) + near * .7 + away * (CAMERA + 1.5)),
-        turnY(mix(3.4, 0, enter) + Math.sin(time * .8 - i * .45) * .16 + lookX * .3 + away * (i % 2 ? 1 : -1) * .8),
-        turnX(Math.sin(time * .6 + i * .6) * .07 - lookY * .2 + away * .6),
+        move(l.x * fit + sideways, l.y * fit + (l.y || (i % 2 ? .5 : -.5)) * away * 3 + (tall ? .4 : .3), mix(-26, 0, enter) + near * .45 + away * (CAMERA + 1.5)),
+        turnY(mix(3.4, 0, enter) + Math.sin(time * .6 - i * .4) * .1 + lookX * .3 + away * (i % 2 ? 1 : -1) * .8),
+        turnX(Math.sin(time * .5 + i * .5) * .05 - lookY * .2 + away * .6),
         scale(fit, fit, fit));
       queue.push({ z: model[14] * .999 + .01, run: () => {
         const strength = enter * (1 - smooth(.42, .62, dive));
+        gl.uniform4f(u.place, (l.x - l.w / 2) / title.width + .5, .5 - (l.y + l.h / 2 - .1) / title.height, l.w / title.width, l.h / title.height);
         for (let s = SLICES; s >= 0; s--)
-          put(multiply(model, move(0, 0, -s * .012)), [l.w, l.h], l.texture, [...(s ? EDGE : FACE), strength], 1);
+          put(multiply(model, move(0, 0, -s * .008)), [l.w, l.h], l.texture, [...(s ? EDGE : FACE), strength], s || !fills.length ? 1 : 2);
       } });
     });
 
@@ -268,8 +313,11 @@ export async function createScene(canvas, { calm = false } = {}) {
     const step = Math.min(.05, (now - before) / 1000);
     before = now;
     if (!calm) {
-      lookX += (aimX - lookX) * Math.min(1, step * 4);
-      lookY += (aimY - lookY) * Math.min(1, step * 4);
+      const ease = 1 - Math.exp(-step * 3), glide = (diveAim - dive) * (1 - Math.exp(-step * 5));
+      lookX += (aimX - lookX) * ease;
+      lookY += (aimY - lookY) * ease;
+      dive += glide;
+      speed += glide * 1.6;
     }
     if (!dragging) speed += ((speed < 0 ? -PACE : PACE) - speed) * Math.min(1, step * 1.4);
     spin += speed * step;
@@ -280,9 +328,15 @@ export async function createScene(canvas, { calm = false } = {}) {
   resize();
   return {
     setPictures,
+    setFills,
     draw,
     // 0 at the top of the page, 1 when the hero has scrolled away.
-    setDive(value) { if (!calm) { speed += (value - dive) * 2.5; dive = value; } },
+    // The camera follows the scroll a moment behind, which evens out the steps of a mouse wheel.
+    setDive(value) {
+      if (calm) return;
+      diveAim = value;
+      if (!frame) { dive = value; draw(); }
+    },
     run(wanted) {
       if (wanted && !frame) { before = performance.now(); frame = requestAnimationFrame(loop); }
       if (!wanted && frame) { cancelAnimationFrame(frame); frame = 0; }

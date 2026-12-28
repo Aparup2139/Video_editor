@@ -19,7 +19,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Inter
 h1, h2, summary, strong { font-family: "Host Grotesk", Inter, sans-serif; font-weight: 700; }
 h2 { font-size: clamp(34px, 4.6vw, 58px); letter-spacing: -.045em; line-height: 1.05; margin: 0 0 10px; }
 h2[data-stretch] { white-space: nowrap; }
-h2[data-stretch] span { display: inline-block; transition: transform .6s var(--glide), color .3s, opacity .6s; }
+h2[data-stretch] span { display: inline-block; transition: transform .8s var(--glide), color .4s, opacity .8s; }
 #editorTitle { font-size: clamp(23px, 2.6vw, 31px); }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -55,13 +55,13 @@ main { overflow-x: clip; }
 
 /* ---------- the drum ---------- */
 .hero { height: 210vh; height: 210svh; }
-.pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: linear-gradient(#4fb1f5, #7cc6f9 45%, #c9e8fd 72%, var(--bg)); }
+.pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: radial-gradient(ellipse 60% 42% at 50% 46%, #ffffffd9, #fff0), linear-gradient(#86cdfb, #c3e6fd 55%, var(--bg)); }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 #scene.held { cursor: grabbing; }
 .pin::after { content: ""; position: absolute; inset: auto 0 0; height: 44%; background: linear-gradient(transparent, var(--bg) 82%); pointer-events: none; }
-h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; margin: 0; color: #fff; text-shadow: 1px 1px #1a6ecc, 2px 2px #1a6ecc, 3px 3px #1a6ecc; font-size: 20vw; font-weight: 800; letter-spacing: -.045em; line-height: .9; text-align: center; pointer-events: none; }
+h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; margin: 0; color: var(--edge); font-size: 20vw; font-weight: 800; letter-spacing: -.045em; line-height: .9; text-align: center; pointer-events: none; }
 .has-scene h1 { opacity: 0; }
-.intro { position: absolute; z-index: 1; inset: auto 0 clamp(20px, 5vh, 56px); padding: 0 20px; text-align: center; }
+.intro { transition: opacity .4s; position: absolute; z-index: 1; inset: auto 0 clamp(20px, 5vh, 56px); padding: 0 20px; text-align: center; }
 .intro p { max-width: 46ch; margin: 0 auto; font-size: clamp(17px, 1.6vw, 20px); text-wrap: balance; }
 .intro .row { justify-content: center; }
 .intro .byline { margin-top: 14px; font-size: 15px; color: var(--soft); }
@@ -102,8 +102,8 @@ h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; m
 .panel:hover::before { opacity: 1; }
 .panel p { margin: 0 0 12px; color: var(--soft); }
 .panel .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.moving .panel { transition: transform 1s var(--glide), opacity .7s; }
-.moving .panel:not(.in) { opacity: 0; transform: perspective(1300px) translateY(90px) rotateX(-20deg); }
+.moving .panel { transition: transform 1.3s var(--glide), opacity .9s; }
+.moving .panel:not(.in) { opacity: 0; transform: perspective(1300px) translateY(60px) rotateX(-12deg); }
 .moving h2[data-stretch]:not(.in) span { opacity: 0; transform: translateY(60%) rotate(8deg); }
 summary { min-height: 32px; font-size: 24px; letter-spacing: -.035em; cursor: pointer; }
 ol { margin: 14px 0 0; padding-inline-start: 22px; color: var(--soft); }
