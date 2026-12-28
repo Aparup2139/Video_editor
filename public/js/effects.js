@@ -6,7 +6,7 @@
 export const calm = document.documentElement.classList.contains('calm');
 const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-/* ---------- headings whose letters swell under the pointer ---------- */
+/* ---------- headings whose letters rise under the pointer ---------- */
 
 const headings = [...document.querySelectorAll('[data-stretch]')].map(el => {
   const text = el.textContent;
@@ -34,7 +34,10 @@ function stretch() {
       const b = span.getBoundingClientRect();
       return close ? Math.max(0, 1 - Math.hypot(pointer.x - b.left - b.width / 2, (pointer.y - b.top - b.height / 2) * 1.2) / 220) : 0;
     });
-    letters.forEach((span, i) => { span.style.fontVariationSettings = pulls[i] ? `"wght" ${600 + 300 * pulls[i]}` : ''; });
+    letters.forEach((span, i) => {
+      span.style.transform = pulls[i] ? `translateY(${-9 * pulls[i]}px)` : '';
+      span.style.color = pulls[i] > .35 ? 'var(--accent)' : '';
+    });
     if (close) el.dataset.warm = 1; else delete el.dataset.warm;
   }
 }
