@@ -8,6 +8,7 @@ import { decodeSong, follow, stop, unlock } from './audio.js';
 import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
 import { moveItem } from './order.js';
+import { createHistory, putBack, rowOf } from './history.js';
 import { textMoment } from './words.js';
 import { COLOURS, FONTS, MOVES, NO_HIGHLIGHT } from './style.js';
 import { fitting, matches } from './find.js';
@@ -30,6 +31,7 @@ let playing = true;
 let time = 0;
 let busy = false;
 let file = null; // the finished video, as a File
+const history = createHistory();
 const songs = {}; // template name to { blob, name, bpm, heard, offset, buffer }
 const song = () => songs[settings.template];
 const chosen = {}; // template name to what the visitor saved, if anything
@@ -184,6 +186,9 @@ function refresh() {
   $('remove').disabled = busy || !n;
   $('make').disabled = busy || n < fewest();
   $('auto').disabled = $('reset').disabled = busy;
+  $('cover').disabled = busy || !n;
+  $('undo').disabled = busy || !history.canUndo;
+  $('redo').disabled = busy || !history.canRedo;
 
   for (const key of Object.keys(DEFAULTS)) {
     const input = $(key);
@@ -508,9 +513,9 @@ function holdOnPhoto() {
   setPlaying(false);
   time = Math.min(total() - .05, startOf(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length) + .6);
 }
-function cropChanged() {
+function cropChanged(tag) {
   pictured = []; // every card shows this photo
-  changed();
+  changed(tag);
   if (resumeAfterCrop) setPlaying(true);
   resumeAfterCrop = false;
 }
@@ -546,7 +551,7 @@ $('crop').onkeydown = e => {
   e.preventDefault();
   holdOnPhoto();
   moveCrop(...step.map(v => v * photos[selected].w * .02));
-  cropChanged();
+  cropChanged('crop');
 };
 $('photoZoom').oninput = e => {
   if (!grip && !resumeAfterCrop) holdOnPhoto();
@@ -555,7 +560,7 @@ $('photoZoom').oninput = e => {
   drawCrop();
   paint();
 };
-$('photoZoom').onchange = cropChanged;
+$('photoZoom').onchange = () => cropChanged('photoZoom');
 $('hold').oninput = e => { photos[selected].hold = +e.target.value; changed(); jumpToSelected(); };
 $('fillScreen').onclick = () => { settings.fit = 'fill'; cropChanged(); };
 $('resetPhoto').onclick = () => { Object.assign(photos[selected], { focus: [.5, .5], zoom: 1, hold: 1 }); cropChanged(); };
@@ -565,7 +570,7 @@ $('resetPhoto').onclick = () => { Object.assign(photos[selected], { focus: [.5, 
 const styleOf = () => settings.styles?.[settings.template] ?? {};
 function restyle(change) {
   settings.styles = { ...settings.styles, [settings.template]: { ...styleOf(), ...change } };
-  changed();
+  changed(`style ${Object.keys(change)}`);
 }
 for (const [value, [name, family]] of Object.entries(FONTS)) {
   const option = new Option(name, value);
@@ -634,18 +639,68 @@ function forgetVideo() {
   $('result').removeAttribute('src');
 }
 
-function changed() {
+// `tag` names the control, for one that makes many small changes in a row (see history.js).
+function changed(tag = null, keep = step => history.add(step, tag)) {
   if (song()) {
     settings.bpm = song().bpm;
     settings.seconds = snapSeconds(settings.seconds, settings.bpm);
   }
   forgetVideo();
   say('');
+  keep(snapshot());
   saveSettings(settings);
   savePhotos(photos);
   refresh();
   if (!playing) paint();
 }
+
+/* ---------- undo ---------- */
+
+// Everything a visitor can change. Songs are copied, since their speed is changed in place.
+function snapshot() {
+  const { songBeat, ...kept } = settings; // worked out from the song
+  return {
+    settings: kept, photos: photos.map(rowOf), selected, chosen: { ...chosen },
+    songs: Object.fromEntries(Object.entries(songs).map(([template, song]) => [template, { ...song }])),
+  };
+}
+
+function restore(step) {
+  if (!step) return;
+  document.activeElement?.blur(); // a box in use would keep its text
+  const before = snapshot(), looks = rows => rows.map(({ photo, ...fields }) => [photo.mips[0].width, fields]);
+  settings = { ...step.settings };
+  photos = step.photos.map(putBack);
+  selected = step.selected;
+  for (const template of new Set([...Object.keys(chosen), ...Object.keys(before.songs), ...Object.keys(step.songs)])) {
+    const was = before.songs[template], old = step.songs[template];
+    chosen[template] = step.chosen[template];
+    // A default song that had not loaded yet at that step stays, unless it was turned off.
+    if (old) songs[template] = { ...old };
+    else if (!(was?.bundled && defaultTrack(tracks, template, chosen[template]))) delete songs[template];
+    if (before.chosen[template] !== chosen[template] || was?.bpm !== songs[template]?.bpm)
+      saveSong(template, songs[template]?.bundled ? null : songs[template] ?? chosen[template]);
+  }
+  if (!song()) stop();
+  // The cards show every photo's crop, so they are drawn again if one changed.
+  if (JSON.stringify(looks(before.photos)) !== JSON.stringify(looks(step.photos))) pictured = [];
+  changed(null, () => {});
+  if (time >= total()) time = 0;
+  paint();
+  loadDefault();
+}
+const still = () => busy || grip || dragging || drag; // in the middle of something
+const undo = () => { if (!still() && history.canUndo) { restore(history.undo()); say('Undone.'); } };
+const redo = () => { if (!still() && history.canRedo) { restore(history.redo()); say('Redone.'); } };
+$('undo').onclick = undo;
+$('redo').onclick = redo;
+addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.target.matches?.('input:not([type=range], [type=color]), textarea')) return; // text boxes have their own
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && !(key === 'y' && e.ctrlKey)) return;
+  e.preventDefault();
+  if (key === 'y' || e.shiftKey) redo(); else undo();
+});
 
 async function addFiles(files) {
   if (busy || !files.length) return;
@@ -653,20 +708,25 @@ async function addFiles(files) {
   refresh();
   say('Reading your photos…');
   const count = (photos[0]?.sample ? 0 : photos.length) + files.length;
-  if (count > files.length) photos = photos.map(p => fitPhoto(p, settings, count));
+  if (count > files.length) {
+    const fitted = photos.map(p => fitPhoto(p, settings, count));
+    history.swap(new Map(photos.map((p, i) => [p, fitted[i]])));
+    photos = fitted;
+  }
   let read = 0;
   const added = (await loadAll(files, f => loadPhoto(f, settings, {}, count),
     () => say(`Reading your photos… ${++read} of ${files.length}`))).filter(Boolean);
   const failed = files.length - added.length;
   busy = false;
   if (added.length) {
-    if (photos[0]?.sample) photos = [];
+    const first = photos[0]?.sample;
+    if (first) photos = [];
     selected = photos.length || 1;
     photos.push(...added);
     time = 0;
-    changed();
+    changed(null, first ? step => history.reset(step) : undefined); // there is no going back to the samples
   }
-  say(failed ? `${failed} ${failed > 1 ? 'files' : 'file'} could not be opened. HEIC photos need to be saved as JPG first.` : '');
+  say(failed ? `${failed} ${failed > 1 ? 'files' : 'file'} could not be opened. JPG, PNG, WebP and HEIC photos work.` : '');
   refresh();
   paint();
 }
@@ -710,7 +770,7 @@ async function loadDefault() {
     if (found) songs[template] = { blob, name: entry.name ?? entry.file, buffer, ...found, heard: found.bpm, beat: entry.beat, bundled: true };
   } catch { message = 'The default song could not be loaded.'; }
   busy = false;
-  changed();
+  changed(null, step => history.amend(step));
   say(message);
   paint();
 }
@@ -791,6 +851,8 @@ strip.oncontextmenu = e => e.preventDefault(); // a long press must not open a m
 $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = e => { setPlaying(false); time = e.target.value * total(); paint(); };
 
+// Some computers leave HEIC out of “images”. Phones do not, and an iPhone asked for HEIC would stop making JPGs itself.
+if (!matchMedia('(pointer: coarse)').matches) $('file').accept += ',.heic,.heif';
 $('add').onclick = () => $('file').click();
 $('heroAdd').onclick = () => { $('file').click(); $('file').addEventListener('change', () => $('studio').scrollIntoView({ behavior: calm ? 'instant' : 'smooth' }), { once: true }); };
 $('spin').onclick = () => {
@@ -850,14 +912,14 @@ for (const key of Object.keys(DEFAULTS)) {
       song().bpm = settings.bpm;
       keepSong(settings.template);
     }
-    changed();
+    changed(key);
   };
 }
 // A format's words are kept apart from the other settings, a set for each format.
 for (const field of FIELDS) $(field).oninput = e => {
   const { template } = settings;
   settings.formats = { ...settings.formats, [template]: { ...settings.formats?.[template], [field]: e.target.value } };
-  changed();
+  changed(field);
 };
 $('reset').onclick = () => {
   settings = { ...DEFAULTS, template: settings.template };
@@ -905,7 +967,7 @@ editor.onkeydown = e => {
   e.preventDefault();
   const [x, y] = photos[selected].spot;
   photos[selected].spot = clampSpot([x + step[0], y + step[1]], settings.tile);
-  changed();
+  changed('spot');
 };
 
 /* ---------- making the video ---------- */
@@ -953,6 +1015,40 @@ $('share').onclick = () => navigator.share({ files: [file] }).catch(error => {
   if (error.name !== 'AbortError') say('Sharing failed. Use the Save button instead.');
 });
 
+/* ---------- a cover ---------- */
+
+// The frame on show, at full size: from the preview, or from the finished video when that is up.
+$('cover').onclick = async () => {
+  const showing = $('phone').classList.contains('flipped');
+  if (showing) $('result').pause(); else setPlaying(false);
+  const at = Math.min(showing ? $('result').currentTime : time, total() - .001);
+  $('cover').disabled = true;
+  try {
+    await loadFonts();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    drawFrame(canvas.getContext('2d', { alpha: false }), 1080, 1920, at, cast(), settings);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .95));
+    const cover = new File([blob], 'yaadreel-cover.jpg', { type: 'image/jpeg' });
+    // On a phone the share sheet can save to the photo library, where Instagram looks. A download cannot.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [cover] })) {
+      await navigator.share({ files: [cover] });
+      say('');
+    } else {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(cover);
+      link.download = cover.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      say(`Saved the frame at ${at.toFixed(1)}s as a cover, 1080 × 1920.`);
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') { console.error(error); say('The cover could not be saved.'); }
+  }
+  $('cover').disabled = busy;
+};
+
 /* ---------- start ---------- */
 
 // Controls stay locked until everything is read: a change made halfway would save only the photos read so far.
@@ -974,6 +1070,7 @@ for (const { value } of $('template').options) {
   try { songs[value] = { ...saved, buffer: await decodeSong(saved.blob) }; } catch { /* no longer opens */ }
 }
 if (song()) settings.bpm = song().bpm;
+history.reset(snapshot());
 busy = false;
 say('');
 // The list is checked with the server each time, so a browser cannot keep an old copy.
