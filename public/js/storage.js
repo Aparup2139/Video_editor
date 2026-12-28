@@ -39,3 +39,15 @@ export function savePhotos(photos) {
     database('readwrite', s => s.put(rows, 'photos')).catch(() => {});
   }, 400);
 }
+
+// Each template keeps its own song.
+export async function loadSong(template) {
+  try { return await database('readonly', s => s.get(`song-${template}`)) ?? null; } catch { return null; }
+}
+
+export function saveSong(template, song) {
+  // `removed` remembers that the visitor turned a default song off.
+  const row = song && (song.removed ? { removed: true }
+    : { blob: song.blob, name: song.name, bpm: song.bpm, heard: song.heard, offset: song.offset });
+  database('readwrite', s => (row ? s.put(row, `song-${template}`) : s.delete(`song-${template}`))).catch(() => {});
+}

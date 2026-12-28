@@ -1,0 +1,42 @@
+// The text in a reel: filling in the visitor's name, and finding where each piece shows.
+
+import { HOLD_START } from './motion.js';
+import { introOf, lengthOf } from './timelines.js';
+
+// The credits with the visitor's name in place of "your name".
+export function signed(text, name) {
+  return name.trim() ? text.replaceAll('your name', name.trim()) : text;
+}
+
+// The time in the reel that shows what `field` changes, or null if no one moment does.
+export function textMoment(field, count, settings) {
+  const { template, seconds, bpm } = settings, beat = 60 / bpm;
+  const length = lengthOf(count, settings);
+
+  if (field === 'left' || field === 'right') {
+    if (template === 'polaroid') return Math.min(count - 1, 3) * seconds + .7;
+    if (template === 'beat') return beat * .7;
+    return template === 'magazine' ? .3 : HOLD_START / 2;
+  }
+  if (template === 'remember') {
+    const intro = introOf(settings);
+    if (field === 'title' || field === 'year') return intro * .65;
+    if (field === 'ending') return length - 2 - beat + .3; // the last shot, before the 2 second tail
+    if (field === 'credits') return intro + (length - 2 - intro) * .25;
+  }
+  if (template === 'goodbye' && (field === 'farewell' || field === 'year')) return 12.8 * beat;
+  if (template === 'theend') {
+    if (field === 'curtain') return 6 * beat;
+    const from = 17 * beat, to = length - .8;
+    if (field === 'year') return 12 * beat;
+    if (field === 'endCredits') return from + (to - from) * .25;
+    if (field === 'name') return from + (to - from) * .12;
+  }
+  if (template === 'rewind') {
+    const lead = 9 * beat, roll = length - .6 - lead;
+    if (field === 'year') return 7 * beat;
+    if (field === 'rewindCredits') return lead + roll * .4;
+    if (field === 'name') return lead + roll * .15;
+  }
+  return null;
+}

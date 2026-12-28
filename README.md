@@ -8,8 +8,12 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 
 ## Features
 
+- Eight templates: zoom out, Polaroid drop, beat cuts, magazine, Remember (title card and rolling credits), Goodbye (prints, blur burst and film strip) The End (lettered title and film credits) and Rewind (month countdown and side credits)
+- Each template keeps its own song, and can ship with a default one (see `public/tracks/README.md`)
+- Shows photos whole or filling the screen, and suggests how many to add
 - Finds an empty patch (sky, fog, water) in each photo for the tile, and lets you move it
-- Saves a 1080 × 1920, 30 fps MP4 ready for Instagram, without sound
+- Saves a 1080 × 1920, 30 fps MP4 ready for Instagram, with your song or without sound
+- Finds the beat of your song and times the photo changes to it
 - 4:3, 4:5 and full-screen 9:16 frames
 - Adjustable text, timing and tile size
 - Remembers your photos and settings in your own browser
@@ -41,14 +45,18 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | File | What it does |
 | --- | --- |
 | `public/js/motion.js` | The movement: timing, easing and camera path. No DOM, covered by tests |
-| `public/js/render.js` | Draws one frame at a given time |
+| `public/js/render.js` | Draws one frame of the zoom-out template |
+| `public/js/timelines.js` | The timing of each template. No DOM, covered by tests |
+| `public/js/templates.js` | Draws one frame of whichever template is picked |
 | `public/js/photos.js` | Loads images and finds the empty spot |
+| `public/js/beats.js` | Finds the tempo and first beat of a song. No DOM, covered by tests |
+| `public/js/audio.js` | Plays the song with the preview and cuts it for the export |
 | `public/js/encode.js` | Encodes the frames to a video file |
 | `public/js/storage.js` | Remembers photos and settings on the device |
 | `public/js/samples.js` | The drawn scenes shown before you add photos |
 | `public/js/main.js` | The page's controls |
 
-The preview and the export both use `drawFrame`, so what you see is what you save.
+The preview and the export both use `drawFrame` from `templates.js`, so what you see is what you save.
 
 ### How the zoom works
 

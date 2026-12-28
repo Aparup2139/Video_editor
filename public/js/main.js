@@ -1,10 +1,18 @@
 // The page: photo strip, tile editor, settings, preview player and export.
 
-import { DEFAULTS, HOLD_START, clampSpot, duration } from './motion.js';
-import { cropOf, drawFrame, drawPhoto } from './render.js';
-import { findEmptySpot, loadPhoto } from './photos.js';
+import { DEFAULTS, HOLD_START, clampSpot } from './motion.js';
+import { cropOf, drawPhoto } from './render.js';
+import { drawFrame } from './templates.js';
+import { lengthOf, snapSeconds, songStart, startOf } from './timelines.js';
+import { decodeSong, follow, stop, unlock } from './audio.js';
+import { detectBeats } from './beats.js';
+import { openingLine, photoTip } from './tips.js';
+import { moveItem } from './order.js';
+import { textMoment } from './words.js';
+import { defaultTrack } from './tracks.js';
+import { findEmptySpot, fitPhoto, loadPhoto } from './photos.js';
 import { samplePhotos } from './samples.js';
-import { loadPhotos, loadSettings, savePhotos, saveSettings } from './storage.js';
+import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
 
 const $ = id => document.getElementById(id);
@@ -17,8 +25,12 @@ let playing = true;
 let time = 0;
 let busy = false;
 let file = null; // the finished video, as a File
+const songs = {}; // template name to { blob, name, bpm, heard, offset, buffer }
+const song = () => songs[settings.template];
+const chosen = {}; // template name to what the visitor saved, if anything
+let tracks = {};   // the songs that ship with the app
 
-const total = () => duration(photos.length, settings.seconds);
+const total = () => lengthOf(photos.length, settings);
 const say = text => { $('status').textContent = text; };
 
 /* ---------- preview player ---------- */
@@ -26,6 +38,7 @@ const say = text => { $('status').textContent = text; };
 function paint() {
   const view = $('view');
   drawFrame(view.getContext('2d'), view.width, view.height, time, photos, settings);
+  if (document.body.classList.contains('editing')) $('peek').getContext('2d').drawImage(view, 0, 0, $('peek').width, $('peek').height);
   $('seek').value = time / total();
   $('clock').textContent = time.toFixed(1) + 's';
 }
@@ -39,6 +52,8 @@ function tick(now) {
     if (time >= total()) time = 0;
     paint();
   }
+  if (drag?.active && drag.scroll) { strip.scrollLeft += drag.scroll; aim(); }
+  follow(song()?.buffer, song() ? songStart(song().offset, settings) + time : 0, playing && !busy && photos.length > 0);
   requestAnimationFrame(tick);
 }
 
@@ -50,7 +65,7 @@ function setPlaying(value) {
 // Go to just before the selected photo takes over.
 function jumpToSelected() {
   if (busy) return;
-  time = selected ? Math.max(0, HOLD_START + (selected - 1) * settings.seconds - .25) : 0;
+  time = startOf(selected, settings);
   if (!playing) paint();
 }
 
@@ -61,12 +76,20 @@ function refresh() {
   selected = Math.min(selected, Math.max(0, n - 1));
 
   $('count').textContent = photos[0]?.sample
-    ? 'These are drawn sample scenes. Your photos replace them. About 8 works well.'
-    : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. The first one opens the reel.`
+    ? 'These are sample scenes. Add your own photos to replace them.'
+    : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. ${openingLine(settings.template)}`
       : 'Add at least two photos.';
+  $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n);
   $('strip').replaceChildren(...photos.map(thumbnail));
 
-  $('add').disabled = busy;
+  $('add').disabled = $('addSong').disabled = busy;
+  $('removeSong').disabled = busy;
+  $('removeSong').hidden = !song();
+  $('defaultSong').disabled = busy;
+  $('defaultSong').hidden = !tracks[settings.template] || Boolean(song()?.bundled);
+  $('songInfo').textContent = song()
+    ? `${song().bundled ? 'Default song' : `${song().name}, saved for this template`}: ${song().bpm} BPM. Photo changes follow the beat.`
+    : 'Add a song, or a video clip to borrow its sound, for this template. It stays on this device.';
   $('earlier').disabled = busy || selected < 1;
   $('later').disabled = busy || selected >= n - 1;
   $('remove').disabled = busy || !n;
@@ -76,12 +99,92 @@ function refresh() {
   for (const key of Object.keys(DEFAULTS)) {
     const input = $(key);
     input.disabled = busy;
-    if (document.activeElement !== input || input.type !== 'text') input.value = settings[key];
+    if (document.activeElement !== input || !TEXT.includes(key) || key === 'template') input.value = settings[key];
   }
   $('secondsOut').textContent = settings.seconds.toFixed(2);
   $('tileOut').textContent = (settings.tile * 100).toFixed(1) + '% of the width';
+  $('bpmOut').textContent = settings.bpm;
+  for (const [input, count] of counters) count.textContent = `${input.value.length}/${input.maxLength}`;
+  for (const card of $('picker').children) {
+    card.setAttribute('aria-pressed', card.value === settings.template);
+    card.disabled = busy;
+  }
+  drawPosters();
+
+  // Show only the controls the picked template uses.
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(settings.template);
+  const credits = { theend: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
+  $('nameWarning').hidden = !credits?.includes('your name') || Boolean(settings.name.trim());
+  const magazine = settings.template === 'magazine';
+  $('leftLabel').textContent = magazine ? 'Magazine name' : 'Text on the left';
+  $('rightLabel').textContent = magazine ? 'Headline' : 'Text on the right';
   drawEditor();
 }
+
+/* ---------- template cards ---------- */
+
+// Which piece of text each card is pictured at.
+const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year' };
+let pictured = []; // the photos the cards were last drawn from
+
+for (const option of $('template').options) {
+  const card = document.createElement('button');
+  card.value = option.value;
+  const canvas = document.createElement('canvas'), note = document.createElement('small');
+  canvas.width = 135;
+  canvas.height = 240;
+  note.textContent = option.dataset.note;
+  card.append(canvas, option.textContent, note);
+  card.onclick = () => {
+    $('template').value = option.value;
+    $('template').dispatchEvent(new Event('input'));
+  };
+  $('picker').append(card);
+}
+
+// Redrawn only when the photos change, not on every edit.
+function drawPosters() {
+  if (!photos.length || (photos.length === pictured.length && photos.every((p, i) => p === pictured[i]))) return;
+  pictured = [...photos];
+  for (const card of $('picker').children) {
+    const look = { ...settings, template: card.value };
+    const canvas = card.querySelector('canvas');
+    drawFrame(canvas.getContext('2d'), canvas.width, canvas.height, textMoment(POSTERS[card.value] ?? 'left', photos.length, look), photos, look);
+  }
+}
+
+/* ---------- edit tabs and text boxes ---------- */
+
+for (const tab of document.querySelectorAll('[data-tab]')) tab.onclick = () => {
+  for (const other of document.querySelectorAll('[data-tab]')) other.setAttribute('aria-pressed', other === tab);
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== tab.dataset.tab;
+};
+
+const words = document.querySelector('[data-panel=words]');
+const counters = [...words.querySelectorAll('input')].map(input => {
+  const count = document.createElement('small');
+  count.className = 'count';
+  input.previousElementSibling.append(count);
+  return [input, count];
+});
+
+// While a text box is in use the preview holds still on the moment that shows it.
+let resume = false;
+words.addEventListener('focusin', e => {
+  const at = textMoment(e.target.id, photos.length, settings);
+  if (at === null || !photos.length || busy) return;
+  if (!document.body.classList.contains('editing')) resume = playing;
+  document.body.classList.add('editing');
+  setPlaying(false);
+  time = at;
+  paint();
+});
+words.addEventListener('focusout', e => {
+  if (words.contains(e.relatedTarget) && e.relatedTarget.matches('input, textarea')) return;
+  if (!document.body.classList.contains('editing')) return;
+  document.body.classList.remove('editing');
+  if (resume) setPlaying(true);
+});
 
 function thumbnail(photo, i) {
   const canvas = document.createElement('canvas'), crop = cropOf(photo, settings.shape);
@@ -118,10 +221,10 @@ function drawEditor() {
   $('shift').value = photo.shift;
   $('shiftBox').hidden = Math.abs(crop.w - photo.w) + Math.abs(crop.h - photo.h) < 4;
   $('auto').hidden = selected === 0;
-  $('editorTitle').textContent = selected ? `Where photo ${selected} lands in photo ${selected + 1}` : 'Photo 1 opens the reel';
+  $('editorTitle').textContent = selected ? `Where photo ${selected} appears in photo ${selected + 1}` : 'Photo 1 opens the reel';
   $('editorHelp').textContent = selected
     ? 'Tap or drag on the photo. Plain areas like sky, fog or water look best, because that patch fills the screen when the zoom starts.'
-    : 'Nothing lands in this one. Pick another photo above to place its tile.';
+    : 'Nothing appears inside this one. Pick another photo above to place a small photo in it.';
   if (selected) {
     const [x, y] = clampSpot(photo.spot, tile), w = tile * W, h = w * shape;
     ctx.lineWidth = 5;
@@ -141,6 +244,10 @@ function forgetVideo() {
 }
 
 function changed() {
+  if (song()) {
+    settings.bpm = song().bpm;
+    settings.seconds = snapSeconds(settings.seconds, settings.bpm);
+  }
   forgetVideo();
   say('');
   saveSettings(settings);
@@ -156,8 +263,11 @@ async function addFiles(files) {
   say('Reading your photos…');
   const added = [];
   let failed = 0;
+  const count = (photos[0]?.sample ? 0 : photos.length) + files.length;
+  if (count > files.length) photos = photos.map(p => fitPhoto(p, settings, count));
   for (const f of files) {
-    try { added.push(await loadPhoto(f, settings)); } catch { failed++; }
+    try { added.push(await loadPhoto(f, settings, {}, count)); } catch { failed++; }
+    say(`Reading your photos… ${added.length + failed} of ${files.length}`);
   }
   busy = false;
   if (added.length) {
@@ -172,12 +282,122 @@ async function addFiles(files) {
   paint();
 }
 
-function movePhoto(step) {
-  const [photo] = photos.splice(selected, 1);
-  selected += step;
-  photos.splice(selected, 0, photo);
+async function addSong(f) {
+  if (busy || !f) return;
+  busy = true;
+  refresh();
+  say('Listening for the beat…');
+  let message = '';
+  const template = settings.template;
+  try {
+    const buffer = await decodeSong(f);
+    const found = detectBeats(buffer.getChannelData(0), buffer.sampleRate);
+    if (found) {
+      songs[template] = { blob: f, name: f.name, buffer, ...found, heard: found.bpm };
+      chosen[template] = songs[template];
+      time = 0;
+      saveSong(template, songs[template]);
+    } else message = 'No beat found in that song. Try another one.';
+  } catch { message = 'No sound could be read from that file. MP3, M4A, WAV and MP4 work best.'; }
+  busy = false;
+  changed();
+  say(message);
+  paint();
+}
+
+// Loads the shipped song for this template, unless the visitor has made their own choice.
+async function loadDefault() {
+  const template = settings.template, entry = defaultTrack(tracks, template, chosen[template]);
+  if (busy || songs[template] || !entry) return;
+  busy = true;
+  refresh();
+  say('Loading the song…');
+  let message = '';
+  try {
+    const response = await fetch(`tracks/${encodeURIComponent(entry.file)}`);
+    if (!response.ok) throw new Error(response.status);
+    const blob = await response.blob(), buffer = await decodeSong(blob);
+    const found = entry.bpm ? { bpm: entry.bpm, offset: entry.offset ?? 0 } : detectBeats(buffer.getChannelData(0), buffer.sampleRate);
+    if (found) songs[template] = { blob, name: entry.name ?? entry.file, buffer, ...found, heard: found.bpm, bundled: true };
+  } catch { message = 'The default song could not be loaded.'; }
+  busy = false;
+  changed();
+  say(message);
+  paint();
+}
+
+// Keeps the visitor's own songs. A shipped one is not copied into their browser.
+function keepSong(template) {
+  if (!songs[template].bundled) saveSong(template, songs[template]);
+}
+
+function moveTo(from, to) {
+  photos = moveItem(photos, from, to);
+  selected = to;
   changed();
 }
+const movePhoto = step => moveTo(selected, selected + step);
+
+/* ---------- dragging photos into a new order ---------- */
+
+const strip = $('strip');
+const EDGE = 40; // this close to an end of the strip, it scrolls while dragging
+let drag = null;
+
+const thumbs = () => [...strip.children];
+
+function startDrag() {
+  drag.active = true;
+  thumbs()[drag.from]?.classList.add('dragging');
+}
+
+// Marks the photo under the pointer as the place to drop.
+function aim() {
+  const over = document.elementFromPoint(drag.x, drag.y)?.closest('#strip button');
+  drag.to = over ? thumbs().indexOf(over) : drag.from;
+  thumbs().forEach((button, i) => button.classList.toggle('target', i === drag.to && i !== drag.from));
+}
+
+function endDrag() {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  for (const button of thumbs()) button.classList.remove('dragging', 'target');
+  drag = null;
+}
+
+strip.onpointerdown = e => {
+  const button = e.target.closest('button');
+  if (!button || busy || !e.isPrimary || e.button) return;
+  const from = thumbs().indexOf(button);
+  drag = { from, to: from, id: e.pointerId, x: e.clientX, y: e.clientY, active: false, scroll: 0 };
+  // A finger has to hold still first, so that a swipe still scrolls the strip.
+  if (e.pointerType === 'touch') drag.timer = setTimeout(startDrag, 300);
+};
+addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    if (e.pointerType === 'touch') return endDrag();
+    startDrag();
+  }
+  const box = strip.getBoundingClientRect();
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  drag.scroll = e.clientX < box.left + EDGE ? -8 : e.clientX > box.right - EDGE ? 8 : 0;
+  aim();
+});
+addEventListener('pointerup', e => {
+  if (drag?.id !== e.pointerId) return;
+  const { from, to, active } = drag;
+  endDrag();
+  if (!active || to === from || busy) return;
+  moveTo(from, to);
+  paint();
+  jumpToSelected();
+});
+addEventListener('pointercancel', endDrag);
+strip.addEventListener('touchmove', e => { if (drag?.active) e.preventDefault(); }, { passive: false });
+strip.oncontextmenu = e => e.preventDefault(); // a long press must not open a menu
 
 $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = e => { setPlaying(false); time = e.target.value * total(); paint(); };
@@ -191,13 +411,56 @@ $('remove').onclick = () => { photos.splice(selected, 1); time = 0; changed(); p
 const page = document.documentElement;
 page.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
 page.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
-page.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+page.addEventListener('drop', async e => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  const files = [...e.dataTransfer.files], isAudio = f => /^(audio|video)\//.test(f.type); // a video clip lends its sound
+  await addSong(files.find(isAudio));
+  addFiles(files.filter(f => !isAudio(f)));
+});
 
-const TEXT = ['left', 'right'];
+$('addSong').onclick = () => $('song').click();
+$('song').onchange = e => { addSong(e.target.files[0]); e.target.value = ''; };
+$('removeSong').onclick = () => {
+  const template = settings.template;
+  delete songs[template];
+  chosen[template] = tracks[template] ? { removed: true } : null;
+  saveSong(template, chosen[template]);
+  stop();
+  changed();
+};
+$('defaultSong').onclick = () => {
+  const template = settings.template;
+  delete songs[template];
+  chosen[template] = null;
+  saveSong(template, null);
+  stop();
+  loadDefault();
+};
+for (const event of ['pointerdown', 'keydown']) addEventListener(event, unlock);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
+const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name'];
 for (const key of Object.keys(DEFAULTS)) {
-  $(key).oninput = e => { settings[key] = TEXT.includes(key) ? e.target.value : +e.target.value; changed(); };
+  $(key).oninput = e => {
+    settings[key] = TEXT.includes(key) ? e.target.value : +e.target.value;
+    // A tempo moved by hand belongs to this template's song.
+    if (key === 'bpm' && song()) {
+      song().bpm = settings.bpm;
+      keepSong(settings.template);
+    }
+    changed();
+  };
 }
-$('reset').onclick = () => { settings = { ...DEFAULTS }; changed(); };
+$('reset').onclick = () => {
+  settings = { ...DEFAULTS, template: settings.template };
+  if (song()) {
+    song().bpm = song().heard ?? song().bpm;
+    keepSong(settings.template);
+  }
+  changed();
+};
+$('template').addEventListener('input', () => { time = 0; setPlaying(true); loadDefault(); });
 $('shift').oninput = e => { photos[selected].shift = +e.target.value; changed(); };
 $('auto').onclick = () => { photos[selected].spot = findEmptySpot(photos[selected], settings); changed(); jumpToSelected(); };
 
@@ -237,6 +500,8 @@ editor.onkeydown = e => {
 
 $('make').onclick = async () => {
   busy = true;
+  stop();
+  unlock();
   forgetVideo();
   refresh();
   $('progress').value = 0;
@@ -244,8 +509,9 @@ $('make').onclick = async () => {
   say('Making the video. Keep this tab open.');
   try {
     await document.fonts.load('400 40px Inter').catch(() => {});
-    const { blob, ext } = await makeVideo(photos, settings, value => { $('progress').value = value; });
-    file = new File([blob], `zoom-out-reel.${ext}`, { type: blob.type });
+    const track = song() && { buffer: song().buffer, start: songStart(song().offset, settings) };
+    const { blob, ext, sound } = await makeVideo(photos, settings, value => { $('progress').value = value; }, track);
+    file = new File([blob], `recap-reel.${ext}`, { type: blob.type });
     const url = URL.createObjectURL(file);
     $('save').href = $('result').src = url;
     $('save').download = file.name;
@@ -253,6 +519,8 @@ $('make').onclick = async () => {
     $('share').hidden = !navigator.canShare?.({ files: [file] });
     $('done').hidden = false;
     say(`Done: 1080 × 1920, ${(blob.size / 1e6).toFixed(1)} MB.`
+      + (sound === 'opus' ? ' This browser can only make Opus sound, which Instagram may refuse. Chrome or Edge on Windows or Mac makes AAC.' : '')
+      + (track && !sound ? ' This browser could not add the song.' : '')
       + (ext === 'webm' ? ' This browser can only make WebM, which Instagram may refuse. Chrome or Edge makes an MP4.' : ''));
   } catch (error) {
     console.error(error);
@@ -269,10 +537,24 @@ $('share').onclick = () => navigator.share({ files: [file] }).catch(error => {
 
 /* ---------- start ---------- */
 
-for (const { blob, spot, shift } of await loadPhotos()) {
-  try { photos.push(await loadPhoto(blob, settings, { spot, shift })); } catch { /* skip what no longer opens */ }
+// Controls stay locked until everything is read: a change made halfway would save only the photos read so far.
+busy = true;
+refresh();
+say('Reading your photos…');
+const stored = await loadPhotos();
+for (const { blob, spot, shift } of stored) {
+  try { photos.push(await loadPhoto(blob, settings, { spot, shift }, stored.length)); } catch { /* skip what no longer opens */ }
 }
 if (!photos.length) photos = samplePhotos(settings);
+for (const { value } of $('template').options) {
+  const saved = chosen[value] = await loadSong(value);
+  if (!saved?.blob) continue;
+  try { songs[value] = { ...saved, buffer: await decodeSong(saved.blob) }; } catch { /* no longer opens */ }
+}
+if (song()) settings.bpm = song().bpm;
+busy = false;
+say('');
+try { tracks = await (await fetch('tracks/tracks.json')).json(); } catch { /* no default songs */ }
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   setPlaying(false);
   time = HOLD_START + settings.seconds * .3;
@@ -280,4 +562,5 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
 refresh();
 paint();
 requestAnimationFrame(now => { last = now; tick(now); });
-document.fonts.load('400 40px Inter').then(paint, () => {});
+document.fonts.load('400 40px Inter').then(() => { pictured = []; drawPosters(); paint(); }, () => {});
+loadDefault();
