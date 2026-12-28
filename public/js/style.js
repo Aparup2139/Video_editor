@@ -20,7 +20,7 @@ export const COLOURS = ['#ffffff', '#111318', '#ffd83d', '#ff7a1a', '#e5262b', '
 export const MOVES = new Set(['zoom', 'beat', 'magazine', 'wordcut', 'collage', 'pov', 'skit', 'headline', 'beforeafter', 'cliffhanger', 'price',
   'waitfor', 'list', 'splitscreen', 'loop', 'interview', 'levels', 'months', 'inside', 'slowmo', 'vision', 'copypose', 'languages', 'business']);
 // Templates with nothing to highlight: no boxes, bars or big numbers.
-export const NO_HIGHLIGHT = new Set(['zoom', 'polaroid', 'beat', 'magazine', 'rewind', 'wordcut', 'collage', 'bigyear', 'cliffhanger', 'silent', 'loop',
+export const NO_HIGHLIGHT = new Set(['zoom', 'polaroid', 'beat', 'magazine', 'rewind', 'wordcut', 'collage', 'bigyear', 'flight', 'cliffhanger', 'silent', 'loop',
   'months', 'inside', 'babyfaces', 'slowmo']);
 
 let style = {};

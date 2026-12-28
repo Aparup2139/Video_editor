@@ -104,7 +104,7 @@ The card, text boxes and photo tip appear by themselves. `npm test` then plays t
 
 ## Add a photo template
 
-The thirteen photo templates have their own timing and controls, so they touch more files.
+The fifteen photo templates have their own timing and controls, so they touch more files.
 
 1. Draw it in `public/js/templates.js`, and add it to `TEMPLATES` near the end.
 2. Give it a name and note in the `template` list in `public/index.html`.

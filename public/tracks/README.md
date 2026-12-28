@@ -5,7 +5,7 @@ A song listed here plays for every visitor on that template, until they add thei
 Only add music you have the right to share: your own recordings, tracks whose license allows use inside an app, or CC0 and public domain tracks. A short edit of someone else's song is still their song.
 
 1. Copy the file into this folder.
-2. List it in `tracks.json` under the template's name: `zoom`, `polaroid`, `beat`, `magazine`, `remember`, `goodbye`, `theend`, `rewind`, `wordcut`, `collage`, `bigyear`, `chapter` or `finale`, or a viral format's name in `public/js/formats.js`. For a photo template, also add its name to `REELS` in `formats.js`, so it shows under Insta viral reels.
+2. List it in `tracks.json` under the template's name: `zoom`, `polaroid`, `beat`, `magazine`, `remember`, `goodbye`, `theend`, `rewind`, `wordcut`, `collage`, `bigyear`, `chapter`, `finale`, `flight` or `frontpage`, or a viral format's name in `public/js/formats.js`. For a photo template, also add its name to `REELS` in `formats.js`, so it shows under Insta viral reels.
 
 ```json
 {

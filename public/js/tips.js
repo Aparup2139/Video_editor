@@ -1,11 +1,11 @@
 // How many photos suit each template.
 
 import { FORMATS } from './formats.js';
-import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS } from './timelines.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS } from './timelines.js';
 
-const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50], bigyear: [20, BIG_YEAR_SHOTS], chapter: [30, CHAPTER_SHOTS], finale: [24, FINALE_SPOTS] };
+const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50], bigyear: [20, BIG_YEAR_SHOTS], chapter: [30, CHAPTER_SHOTS], finale: [24, FINALE_SPOTS], flight: [15, FLIGHT_SHOTS], frontpage: [12, FRONT_SHOTS] };
 // Templates with a fixed number of shots, each able to take its own photo.
-const FIXED = { bigyear: 'shot', chapter: 'cut', finale: 'spot' };
+const FIXED = { bigyear: 'shot', chapter: 'cut', finale: 'spot', flight: 'shot', frontpage: 'shot' };
 const HEAVY = 100; // beyond this, loading and exporting get slow on small devices
 
 // How far `count` photos are from what a template wants: 0 is a fit. `needed` is its exact number, if it has one.

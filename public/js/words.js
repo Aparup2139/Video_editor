@@ -20,6 +20,14 @@ export function textMoment(field, count, settings) {
   if (field === 'signoff') return length - .5;
   if (field === 'caption') return beat * 6; // every print of the first page is down
   if (template === 'bigyear' && field === 'year') return 7.4 * 128.5 / bpm; // every letter is in
+  if (template === 'frontpage') {
+    const moment = { recapWord: 1, farewell: 5.2, year: 5.7, welcomeWord: 6.5, scrollCredits: 17 }[field];
+    if (moment) return moment * 80 / bpm;
+  }
+  if (template === 'flight') {
+    if (field === 'hook') return 1 * 134.7 / bpm;
+    if (field === 'recapWord' || field === 'year') return 7.5 * 134.7 / bpm; // the title is at rest
+  }
   if (template === 'finale') {
     if (field === 'year') return 2.9 * 118 / bpm;
     if (field === 'wrapWords') return 5.1 * 118 / bpm; // "comes to an end" is all up

@@ -16,7 +16,7 @@
 
 </div>
 
-Add photos, pick one of 43 templates, and save a vertical video ready for Instagram. There is no account and no upload: the photos stay on your device, and the video is made there too.
+Add photos, pick one of 45 templates, and save a vertical video ready for Instagram. There is no account and no upload: the photos stay on your device, and the video is made there too.
 
 <div align="center">
 <img src="docs/templates.gif" width="820" alt="Four templates playing side by side: Polaroid drop, Photo in a photo, Guess the price, and This vs that">
@@ -25,8 +25,8 @@ Add photos, pick one of 43 templates, and save a vertical video ready for Instag
 
 ## What it does
 
-- **43 templates.** Nine Insta viral reels with their own songs, four basic photo templates and thirty short-video formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
-- **Cuts on the beat.** Add a song and Yaadreel finds its tempo, then times the photo changes to it. Nine templates come with a song.
+- **45 templates.** Eleven Insta viral reels with their own songs, four basic photo templates and thirty short-video formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
+- **Cuts on the beat.** Add a song and Yaadreel finds its tempo, then times the photo changes to it. Eleven templates come with a song.
 - **Your words and style.** Change the text, font, colours and text position of each template.
 - **Control over each photo.** Drag to reorder, crop, zoom, and choose how long it stays.
 - **Undo and redo**, with the buttons or the keyboard.
@@ -35,7 +35,7 @@ Add photos, pick one of 43 templates, and save a vertical video ready for Instag
 - **Picks up where you left off.** Your photos and settings are remembered in your own browser.
 
 <details>
-<summary><b>All 43 templates</b></summary>
+<summary><b>All 45 templates</b></summary>
 
 #### Insta viral reels
 
@@ -52,6 +52,8 @@ Each comes with its own song.
 | Big year | Your year built from photos |
 | Final chapter | A photo tunnel, then movie credits |
 | Season finale | A photo pile, then fast cuts |
+| Recap flight | A plane, a zoom, then quick cuts |
+| Front page recap | Headlines, then rolling credits |
 
 #### Basic photo templates
 

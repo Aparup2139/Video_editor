@@ -4,7 +4,7 @@ import { HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
 import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
-const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale']; // templates that change photo on each beat
+const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage']; // templates that change photo on each beat
 // Word cuts change twice a beat, so each word stays short.
 const wordStep = settings => .5 * beatOf(settings);
 const stepOf = settings => (settings.template === 'wordcut' ? wordStep(settings)
@@ -53,6 +53,8 @@ export function lengthOf(count, settings) {
   if (settings.template === 'bigyear') return REEL_END * reelPace(settings);
   if (settings.template === 'chapter') return CHAPTER_END * chapterPace(settings);
   if (settings.template === 'finale') return FINALE_END * finalePace(settings);
+  if (settings.template === 'flight') return FLIGHT_END * flightPace(settings);
+  if (settings.template === 'frontpage') return FRONT_END * frontPace(settings);
   if (isZoom(settings)) return duration(count, settings.seconds, settings.holds);
   if (settings.template === 'remember') return leadOf(settings) + cutStarts(count, shotsOf(count), settings).at(-1) + TAIL;
   if (settings.template === 'goodbye') return leadOf(settings) + cutStarts(count, cutsOf(count), settings).at(-1) + 1.5;
@@ -70,6 +72,8 @@ export function startOf(index, settings, count = index + 1) {
   if (settings.template === 'bigyear') return Math.max(0, ((bigYearArrivals[index] ?? 0) - .1) * reelPace(settings));
   if (settings.template === 'chapter') return index < CHAPTER_SHOTS ? (CHAPTER_CUTS + index * CHAPTER_SHOT - .1) * chapterPace(settings) : 0;
   if (settings.template === 'finale') return Math.max(0, ((finaleArrivals[index] ?? 0) - .1) * finalePace(settings));
+  if (settings.template === 'flight') return index > 0 && index < FLIGHT_SHOTS ? (CITY[index - 1] - .1) * flightPace(settings) : 0;
+  if (settings.template === 'frontpage') return index < FRONT_SHOTS ? (SNAPS[index] - .1) * frontPace(settings) : 0;
   if (settings.template === 'collage') {
     const beat = beatOf(settings);
     return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;
@@ -422,5 +426,93 @@ export function finaleAt(time, count, settings) {
     tint: shot ? null : STROBE.findLast(([t]) => at >= t)?.[1] ?? null,
     dip: shot === 1 ? clamp(1 - (at - RUN[1]) / .15, 0, 1) : 0, // it comes up out of the dark
     fade: clamp((at - FINALE_END + .2) / .2, 0, 1),
+  };
+}
+
+// Recap flight: words, a plane and the title are windows onto the first photo, the camera goes
+// through the title, then the rest cut by. Times are its reel's own.
+const FLIGHT_BPM = 134.7, FLIGHT_END = 24.1;
+const flightPace = ({ bpm }) => FLIGHT_BPM / bpm;
+const SAID = [0, 1.6, 1.87, 2, 2.33, 2.53, 2.93]; // when each of the seven words comes up
+const CITY = [11.27, 11.6, 12, 12.5, 12.93, 13.37, 13.8, 14.3, 14.7, 15.17, 15.6, 16.03, 16.47, 16.93, 17.4,
+  17.83, 18.27, 18.7, 19.17, 19.6, 20.03, 20.47, 20.93, 21.37, 21.8, 22.27, 22.7, 23.13];
+export const FLIGHT_SHOTS = CITY.length + 1;
+
+// How one photo gives way to the next. 'mixed' takes these in turn.
+const PASSES = ['whip', 'zoom', 'spin', 'glitch'], PASS = .18;
+
+export function flightAt(time, count, settings) {
+  const at = time / flightPace(settings);
+  if (at < CITY[0]) {
+    const words = settings.hook.split(/\s+/).filter(Boolean);
+    // The reel's own timing for seven words, an even share for any other number.
+    const said = words.length === SAID.length ? SAID : words.map((_, i) => i * 3.73 / words.length);
+    return {
+      phase: 'window',
+      photo: 0,
+      word: at < 4.13 ? Math.max(0, said.filter(t => at >= t).length - 1) : null,
+      squash: clamp((at - 3.73) / .4, 0, 1),
+      plane: at > 4.1 && at < 7.25 ? .74 - (at - 5.2) * .425 : null, // its middle, across the frame
+      title: at >= 5.3,
+      shift: Math.max(0, 7.23 - at) * .425, // the title trails in behind the plane
+      zoom: Math.exp(clamp(at - 7.8, 0, 3) * 1.05),
+      whole: clamp((at - 10.2) / .5, 0, 1),
+      flash: clamp((at - 11.07) / .15, 0, 1),
+    };
+  }
+  let shot = CITY.length - 1;
+  while (shot > 0 && CITY[shot] > at + 1e-9) shot--;
+  const since = Math.max(0, at - CITY[shot]);
+  const picked = settings.transition === 'mixed' ? PASSES[Math.max(0, shot - 1) % PASSES.length] : settings.transition;
+  // The first shot arrives out of the flash.
+  const style = shot ? picked : 'cut';
+  return {
+    phase: 'cuts',
+    shot,
+    photo: (shot + 1) % count,
+    from: shot % count,
+    since,
+    style,
+    turn: style === 'cut' ? 1 : clamp(since / PASS, 0, 1),
+    flash: shot ? 0 : clamp(1 - (at - CITY[0]) / .15, 0, 1),
+    // Cut as the reel is, only its second shot punches in through a blur.
+    blur: settings.transition === 'cut' && shot === 1 ? clamp(1 - (at - CITY[1]) / .2, 0, 1) * .07 : 0,
+    fade: clamp((at - 23.7) / .35, 0, 1),
+  };
+}
+
+// Front page recap: headlines flick by, goodbye and welcome flash, then credits roll past the
+// photos. Times are its reel's own, mostly as frames of that 30 fps recording.
+const FRONT_BPM = 80, FRONT_END = 31;
+const frontPace = ({ bpm }) => FRONT_BPM / bpm;
+const PAGES = [0, 3, 7, 11, 17, 21, 27, 33, 37, 43, 49, 53, 59, 65, 69, 76, 80, 86, 90, 96, 102, 106,
+  112, 118, 122, 128, 134, 138].map(frame => frame / 30);
+// Each word screen: when it starts, which word, on white or black, and how many years on it names.
+const SCREENS = [[143, 'farewell', false, null], [165, 'farewell', true, 0], [176, 'farewell', true, null],
+  [178, 'welcomeWord', false, null], [188, 'welcomeWord', true, 1], [210, null, false, null]];
+const SNAPS = [233, 256, 278, 301, 323, 346, 368, 390, 413, 436, 458, 481, 503, 526, 548, 571, 593, 615,
+  638, 661, 683, 706, 728, 751, 772, 796, 818, 841, 863, 886].map(frame => frame / 30);
+export const FRONT_SHOTS = SNAPS.length;
+
+export function frontPageAt(time, count, settings) {
+  const at = time / frontPace(settings), frame = at * 30 + 1e-6;
+  if (frame < SCREENS[0][0]) {
+    let page = PAGES.length - 1;
+    while (page > 0 && PAGES[page] > at + 1e-9) page--;
+    return { phase: 'news', page, photo: 0 };
+  }
+  if (at < SNAPS[0] - 1e-9) {
+    const [, word, white, year] = SCREENS.findLast(([from]) => from <= frame);
+    return { phase: 'words', word, white, year, photo: 0 };
+  }
+  let shot = SNAPS.length - 1;
+  while (shot > 0 && SNAPS[shot] > at + 1e-9) shot--;
+  return {
+    phase: 'photos',
+    shot,
+    photo: shot % count,
+    since: Math.max(0, at - SNAPS[shot]),
+    roll: clamp((at - 8.7) / 22, 0, 1), // how far the credits have got
+    fade: clamp((at - 30.2) / .8, 0, 1) * .9,
   };
 }

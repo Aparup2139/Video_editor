@@ -1,12 +1,12 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
-import { beatAt, bigYearAt, cardsAt, chapterAt, finaleAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
+import { beatAt, bigYearAt, cardsAt, chapterAt, finaleAt, flightAt, frontPageAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
 import { drawFrame as drawZoom } from './render.js';
 import { FONT, clampUnit, cover, grade, grain, headline, picture, random, shadow, soft, whole, write } from './brush.js';
 import { drawFormat } from './viral.js';
 import { FORMATS } from './formats.js';
 import { containBox } from './motion.js';
-import { FONTS, face, moved, picked, put, useStyle } from './style.js';
+import { FONTS, boxed, face, inked, moved, picked, put, useStyle } from './style.js';
 import { signed } from './words.js';
 
 const caption = ({ left, right }) => `${left} ${right}`.trim();
@@ -940,7 +940,309 @@ function finale(ctx, W, H, time, photos, settings) {
   }
 }
 
-const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage, bigyear, chapter, finale };
+// A plane seen from above, nose to the left, one unit long.
+function planeShape(g, x, y, long) {
+  const half = [[-.5, 0], [-.44, -.045], [-.14, -.06], [.08, -.53], [.17, -.53], [.09, -.06], [.31, -.05], [.43, -.22], [.5, -.21], [.46, -.045], [.5, 0]];
+  const outline = [...half, ...half.slice(1, -1).reverse().map(([a, b]) => [a, -b])];
+  g.beginPath();
+  outline.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * long, y + b * long));
+  g.closePath();
+  g.fill();
+  // Engines under the wings.
+  for (const side of [-1, 1]) for (const [a, b] of [[-.07, .2], [-.01, .36]]) g.fillRect(x + a * long, y + side * b * long - long * .022, long * .11, long * .044);
+}
+
+let flightMask, flightWindow; // kept between frames
+
+// Everything solid in the opening is a window onto one photo; the rest is nearly black.
+function flightOpening(ctx, W, y, h, at, photo, settings) {
+  flightMask ??= document.createElement('canvas');
+  flightWindow ??= document.createElement('canvas');
+  for (const canvas of [flightMask, flightWindow]) if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
+  const mask = flightMask.getContext('2d'), tall = h > W;
+  mask.clearRect(0, 0, W, h);
+  mask.fillStyle = '#fff';
+  mask.textBaseline = 'middle';
+  const set = size => { mask.font = `800 ${size}px ${face(FONTS.tall[1])}`; };
+  // Words and their sizes are worked out here so the rim can trace the same shapes.
+  const drawn = [];
+  const writeAt = (text, x, size, squeeze = 1) => {
+    set(size);
+    mask.save();
+    mask.translate(x, h / 2);
+    mask.scale(squeeze, 1.15);
+    mask.textAlign = 'center';
+    mask.fillText(text, 0, 0);
+    mask.restore();
+    drawn.push({ text, x, size, squeeze });
+  };
+  const fitted = (text, size, max) => {
+    set(size);
+    const wide = mask.measureText(text).width || 1;
+    return wide > max ? size * max / wide : size;
+  };
+
+  if (at.word !== null) {
+    const word = (settings.hook.split(/\s+/).filter(Boolean)[at.word] ?? '').toUpperCase();
+    if (at.squash < 1) writeAt(word, W / 2, fitted(word, W * (tall ? .24 : .17), W * .8), 1 - at.squash);
+  }
+  if (at.plane !== null && at.plane !== undefined) planeShape(mask, W * at.plane, h / 2, W * (tall ? .56 : .37));
+
+  if (at.title) {
+    const title = `${settings.year} ${settings.recapWord}`.trim().toUpperCase();
+    const size = fitted(title, W * .2, W * (tall ? .84 : .69));
+    set(size);
+    const wide = mask.measureText(title).width, left = (W - wide) / 2 + at.shift * W;
+    // The camera heads for the upright of the first letter after the year.
+    const into = left + mask.measureText(`${settings.year} `).width + size * .09;
+    mask.save();
+    mask.translate(into, h / 2);
+    mask.scale(at.zoom, at.zoom);
+    mask.translate(-into, -h / 2);
+    writeAt(title, left + wide / 2, size);
+    mask.restore();
+    if (at.zoom > 1) drawn.pop(); // no rim once the camera is moving
+  }
+
+  const g = flightWindow.getContext('2d');
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, W, h);
+  cover(g, photo, 0, 0, W, h);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(flightMask, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  if (picked()) for (const { text, x, size, squeeze } of drawn) {
+    // A rim in the visitor's text colour.
+    g.save();
+    g.font = `800 ${size}px ${face(FONTS.tall[1])}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.translate(x, h / 2);
+    g.scale(squeeze, 1.15);
+    g.strokeStyle = picked();
+    g.lineWidth = size * .04;
+    g.strokeText(text, 0, 0);
+    g.restore();
+  }
+  ctx.fillStyle = '#050106';
+  ctx.fillRect(0, y, W, h);
+  ctx.drawImage(flightWindow, 0, y);
+  if (at.whole) {
+    ctx.globalAlpha = at.whole;
+    cover(ctx, photo, 0, y, W, h);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// The new photo taking over from the old one. `turn` runs from 0 to 1.
+function changeover(ctx, W, y, h, at, photos, settings) {
+  const size = 1.02 + at.since * .07, left = 1 - at.turn, rest = left ** 3, side = at.shot % 2 ? 1 : -1;
+  const show = (g, photo, x, top, w, high, grow = 1) => picture(g, photo, x, top, w, high, size * grow, settings);
+  const next = photos[at.photo];
+  if (at.turn >= 1 || at.style === 'cut') {
+    if (at.blur > .002) lens(ctx, W, y, h, { bend: 0, blur: at.blur, split: at.blur * .2 }, (g, w, high) => show(g, next, 0, 0, w, high));
+    else show(ctx, next, 0, y, W, h);
+  } else if (at.style === 'whip') {
+    // Both slide sideways, trailing fainter copies of themselves.
+    const gone = (1 - rest) * W * side;
+    for (let k = 0; k < 4; k++) {
+      const trail = side * k * W * .05 * rest;
+      ctx.globalAlpha = k ? .28 : 1;
+      show(ctx, photos[at.from], trail - gone, y, W, h);
+      show(ctx, next, trail + side * W - gone, y, W, h);
+    }
+    ctx.globalAlpha = 1;
+  } else if (at.style === 'zoom') {
+    lens(ctx, W, y, h, { bend: 0, blur: .08 * rest, split: .012 * rest }, (g, w, high) => show(g, next, 0, 0, w, high, 1 + .45 * rest));
+  } else if (at.style === 'spin') {
+    lens(ctx, W, y, h, { bend: 0, blur: .035 * rest, split: .008 * rest }, (g, w, high) => {
+      g.save();
+      g.translate(w / 2, high / 2);
+      g.rotate(side * rest * .3);
+      g.scale(1 + .6 * rest, 1 + .6 * rest);
+      g.translate(-w / 2, -high / 2);
+      show(g, next, 0, 0, w, high);
+      g.restore();
+    });
+  } else {
+    // Colours split apart and bands of the picture jump sideways.
+    lens(ctx, W, y, h, { bend: 0, blur: .004, split: .06 * rest }, (g, w, high) => {
+      show(g, next, 0, 0, w, high);
+      const frame = Math.floor(at.since * 30);
+      for (let i = 0; i < 6; i++) {
+        const top = random(i * 7 + frame) * high * .9, band = high * (.02 + random(i + 3) * .08);
+        g.drawImage(g.canvas, 0, top, w, band, (random(i * 3 + frame) - .5) * w * .3 * rest, top, w, band);
+      }
+    });
+  }
+}
+
+function flight(ctx, W, H, time, photos, settings) {
+  const h = Math.min(H, Math.round(W * settings.frame)), y = Math.round((H - h) / 2);
+  const at = flightAt(time, photos.length, settings), photo = photos[at.photo];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y, W, h);
+  ctx.clip();
+  if (at.phase === 'window') flightOpening(ctx, W, y, h, at, photo, settings);
+  else {
+    changeover(ctx, W, y, h, at, photos, settings);
+    // Teal shadows and warm light, as the reel is coloured.
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(255,150,60,.35)';
+    ctx.fillRect(0, y, W, h);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = 'rgba(0,30,40,.4)';
+    ctx.fillRect(0, y, W, h);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (at.flash) {
+    ctx.fillStyle = `rgba(240,238,225,${at.flash})`;
+    ctx.fillRect(0, y, W, h);
+  }
+  if (at.fade) {
+    ctx.fillStyle = `rgba(0,0,0,${at.fade})`;
+    ctx.fillRect(0, y, W, h);
+  }
+  ctx.restore();
+}
+
+// Headlines for the clippings; the marked words are the year and its recap.
+const CLIPPINGS = [
+  { font: FONTS.tall[1], before: 'a long look at the ', after: ' of big days', second: 'and small ones',
+    body: ['friends say this * was long overdue, with', 'late nights, early trains and one very good', 'summer all expected to make the front page.'] },
+  { font: FONTS.serif[1], before: '', after: ' overview', second: 'what we did instead of sleeping',
+    body: ['the * includes a full report on every', 'trip that started as a joke, every plan that', 'changed, and the photos nobody posed for.'] },
+  { font: FONT, before: 'inside the ', after: ' of our people', second: 'exclusive pictures',
+    body: ['sources close to the group chat confirm the', '* has everything: birthdays, road', 'snacks and at least one unexplained hat.'] },
+  { font: FONTS.modern[1], before: 'why your ', after: ' matters', second: 'experts agree, mostly',
+    body: ['in this *, analysts believe the', 'quiet days will be remembered just as long', 'as the loud ones. readers are advised to call.'] },
+  { font: FONTS.serif[1], before: 'breaking: ', after: ' is out', second: 'read all about it',
+    body: ['the long awaited * landed today.', 'witnesses describe it as "a lot", "very us"', 'and "better than the last one".'] },
+];
+
+function clipping(g, w, h, page, settings) {
+  const paper = CLIPPINGS[page * 3 % CLIPPINGS.length], tall = h > w;
+  g.fillStyle = '#e9e8e2';
+  g.fillRect(0, 0, w, h);
+  g.lineCap = 'round';
+  // Creases in the paper: a shadow with a light edge beside it.
+  for (let i = 0; i < 16; i++) {
+    const x = random(i) * w, y = random(i + 40) * h, run = (random(i + 80) - .5) * w * .7, rise = (random(i + 120) - .7) * h * .5;
+    for (const [shift, colour] of [[0, 'rgba(90,86,70,.18)'], [w * .006, 'rgba(255,255,255,.6)']]) {
+      g.strokeStyle = colour;
+      g.lineWidth = w * .005;
+      g.beginPath();
+      g.moveTo(x + shift, y);
+      g.lineTo(x + run * .45 + shift * 2, y + rise * .55);
+      g.lineTo(x + run + shift, y + rise);
+      g.stroke();
+    }
+  }
+  const phrase = `${settings.year} ${settings.recapWord}`.trim().toUpperCase();
+  const [ink, mark] = boxed('#17171a', '#e3e35a'), grey = inked('#4a4a4e'), mid = w / 2, line = h * .45;
+  let size = w * (tall ? .078 : .052);
+  const set = (part, weight = 800) => { g.font = `${weight} ${part}px ${face(paper.font)}`; };
+  set(size);
+  const wide = g.measureText(phrase).width || 1;
+  if (wide > w * .6) size *= w * .6 / wide;
+  set(size);
+  const half = Math.min(wide, w * .6) / 2, pad = size * .22;
+  g.textBaseline = 'middle';
+  g.fillStyle = mark;
+  g.fillRect(mid - half - pad, line - size * .72, (half + pad) * 2, size * 1.44);
+  g.textAlign = 'center';
+  g.fillStyle = ink;
+  g.fillText(phrase, mid, line);
+  g.fillStyle = inked('#17171a');
+  g.textAlign = 'right';
+  g.fillText(paper.before, mid - half - pad * 2, line);
+  g.textAlign = 'left';
+  g.fillText(paper.after, mid + half + pad * 2, line);
+  const left = w * (tall ? .05 : .16);
+  g.fillText(paper.second, left, line + size * 1.3);
+  g.fillStyle = grey;
+  set(size * .55, 700);
+  g.fillText('news / this year / home', left, line - size * 1.9);
+  set(size * .72, 500);
+  paper.body.forEach((text, i) => g.fillText(text.replace('*', phrase), left, line + size * (2.9 + i * 1.05)));
+}
+
+// The year `on` years after the one typed, when it is a number.
+const yearAfter = (year, on) => (/^\d+$/.test(year) ? String(Number(year) + on) : year);
+
+function wordScreen(ctx, W, y, h, at, settings) {
+  ctx.fillStyle = at.white ? '#fff' : '#000';
+  ctx.fillRect(0, y, W, h);
+  if (!at.word) return;
+  const lines = [settings[at.word], at.year === null ? '' : yearAfter(settings.year, at.year)].filter(Boolean);
+  const tall = h > W, size = W * (tall ? .085 : .056), stretch = 1.35;
+  ctx.save();
+  ctx.translate(W / 2, y + h / 2);
+  ctx.scale(stretch, 1);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((text, i) => {
+    ctx.font = `900 ${size}px ${face('"Arial Black", "Segoe UI Black", sans-serif')}`;
+    put(ctx, text.toUpperCase(), 0, (i - (lines.length - 1) / 2) * size * 1.2, size, { color: at.white ? '#000' : '#fff', max: W * .8 / stretch });
+  });
+  ctx.restore();
+}
+
+// Credits climbing until their last line is near the top (on a tall frame, near the foot).
+function creditRoll(ctx, W, y, h, roll, settings) {
+  const lines = settings.scrollCredits.replaceAll('{year}', settings.year).split('\n');
+  const tall = h > W, size = W * (tall ? .032 : .0175), gap = size * 1.3;
+  const from = y + h, to = y + h * (tall ? .84 : .07), top = from - roll * (from - to + (lines.length - 1) * gap);
+  ctx.save();
+  shadow(ctx, W * .006, 'rgba(0,0,0,.8)');
+  lines.forEach((text, i) => {
+    const at = top + i * gap;
+    if (at < y - gap || at > y + h + gap) return;
+    ctx.globalAlpha = tall ? clampUnit((at - y - h * .54) / (h * .12)) : 1;
+    write(ctx, text, W * (tall ? .5 : .815), at, size, W * (tall ? .86 : .35), { weight: 700 });
+  });
+  ctx.restore();
+}
+
+function frontpage(ctx, W, H, time, photos, settings) {
+  const h = Math.min(H, Math.round(W * settings.frame)), y = Math.round((H - h) / 2);
+  const at = frontPageAt(time, photos.length, settings), tall = h > W;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y, W, h);
+  ctx.clip();
+  if (at.phase === 'news') {
+    // Sharp in the middle, smeared towards the edges.
+    lens(ctx, W, y, h, { bend: 0, blur: .008, split: 0 }, (g, w, high) => clipping(g, w, high, at.page, settings));
+  } else if (at.phase === 'words') wordScreen(ctx, W, y, h, at, settings);
+  else {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, y, W, h);
+    const wide = tall ? W : W * .74, high = tall ? h * .74 : h;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y, wide, high);
+    ctx.clip();
+    picture(ctx, photos[at.photo], 0, y, wide, high, 1.02 + at.since * .05, settings);
+    ctx.restore();
+    // The picture sinks into black where the credits run.
+    const shade = tall ? ctx.createLinearGradient(0, y + h * .5, 0, y + h * .74) : ctx.createLinearGradient(W * .5, 0, W * .74, 0);
+    shade.addColorStop(0, 'rgba(0,0,0,0)');
+    shade.addColorStop(1, '#000');
+    ctx.fillStyle = shade;
+    if (tall) ctx.fillRect(0, y + h * .5, W, h * .5);
+    else ctx.fillRect(W * .5, y, W * .5, h);
+    if (at.roll) creditRoll(ctx, W, y, h, at.roll, settings);
+    if (at.fade) {
+      ctx.fillStyle = `rgba(0,0,0,${at.fade})`;
+      ctx.fillRect(0, y, W, h);
+    }
+  }
+  ctx.restore();
+}
+
+const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage, bigyear, chapter, finale, flight, frontpage };
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
   useStyle(settings.styles?.[settings.template]);
