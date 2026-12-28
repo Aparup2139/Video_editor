@@ -3,7 +3,7 @@
 import { DEFAULTS, HOLD_START, clamp, clampSpot } from './motion.js';
 import { cropKey, cropOf, drawPhoto } from './render.js';
 import { drawFrame } from './templates.js';
-import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf, timed } from './timelines.js';
+import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf, timed, framingAt, frontPhotoShape } from './timelines.js';
 import { decodeSong, follow, stop, unlock } from './audio.js';
 import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
@@ -460,7 +460,8 @@ function drawEditor() {
 
 // The shape of the picture the photo has to fill.
 const frameShape = () => (['zoom', 'collage'].includes(settings.template) ? settings.shape
-  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear', 'chapter', 'flight', 'frontpage'].includes(settings.template) ? settings.frame : 16 / 9);
+  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear', 'chapter', 'flight'].includes(settings.template) ? settings.frame
+  : settings.template === 'frontpage' ? frontPhotoShape(settings.frame) : 16 / 9);
 
 function drawCrop() {
   const canvas = $('crop'), photo = photos[selected];
@@ -509,7 +510,7 @@ function holdOnPhoto() {
   const shown = cast();
   resumeAfterCrop = playing;
   setPlaying(false);
-  time = Math.min(total() - .05, startOf(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length) + .6);
+  time = Math.min(total() - .05, framingAt(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length));
 }
 function cropChanged(tag) {
   pictured = []; // every card shows this photo

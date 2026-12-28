@@ -10,7 +10,7 @@ import { copyFor } from '../public/js/render.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
 import { STARTERS } from '../public/js/samples.js';
-import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS, frontPageAt, bigYearAt, chapterAt, finaleAt, flightAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS, frontPageAt, framingAt, frontPhotoShape, bigYearAt, chapterAt, finaleAt, flightAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
 
@@ -157,6 +157,36 @@ test('front page recap flicks through headlines, says goodbye and welcome, then 
   for (let time = 7.77; time < 31; time += .05) seen.add(at(time).photo);
   assert.equal(seen.size, FRONT_SHOTS);
   assert.match(photoTip('frontpage', 5), /at least 12 photos.*Add 7 more/);
+});
+
+test('while a photo is framed, the preview rests on that photo', () => {
+  const reels = { bigyear: [bigYearAt, 128.5], chapter: [chapterAt, 120], finale: [finaleAt, 118], flight: [flightAt, 134.7], frontpage: [frontPageAt, 80] };
+  for (const [template, [moment, bpm]] of Object.entries(reels)) {
+    const settings = { ...DEFAULTS, template, bpm };
+    for (let index = 0; index < (template === 'flight' ? FLIGHT_SHOTS : 30); index++) {
+      const time = framingAt(index, settings, 30), at = moment(time, 30, settings);
+      const seen = at.phase === 'pile' ? [at.cards.at(-1).photo] : [at.photo, ...(template === 'bigyear' ? at.cards?.map(card => card.photo) ?? [] : [])];
+      assert.ok(seen.includes(index), `${template} shows ${seen} for photo ${index}`);
+      assert.ok(time < lengthOf(30, settings), `${template} ${index} is past the end`);
+    }
+  }
+});
+
+test('a song at half or double a reel\'s speed does not rush or drag it', () => {
+  for (const [template, own] of [['bigyear', 128.5], ['chapter', 120], ['finale', 118], ['flight', 134.7], ['frontpage', 80]]) {
+    const length = bpm => lengthOf(30, { ...DEFAULTS, template, bpm });
+    for (let bpm = 60; bpm <= 160; bpm += 1) {
+      const ratio = length(bpm) / length(own);
+      assert.ok(ratio > .7 && ratio < 1.42, `${template} at ${bpm} BPM is ${ratio.toFixed(2)} of its length`);
+    }
+  }
+  assert.equal(lengthOf(30, { ...DEFAULTS, template: 'frontpage', bpm: 160 }), 31);
+});
+
+test('new reels cope with emptied words and crop to the shape they show', () => {
+  assert.equal(bigYearAt(3, 30, { ...DEFAULTS, template: 'bigyear', bpm: 128.5, year: ' ' }).reveal.length, 4);
+  assert.equal(flightAt(9.2, 30, { ...DEFAULTS, template: 'flight', bpm: 134.7, recapWord: '' }).whole, 1);
+  assert.deepEqual([16 / 9, 9 / 16].map(frame => frontPhotoShape(frame).toFixed(2)), ['1.32', '0.76']);
 });
 
 test('word cuts ask for exactly one photo a word and one more', () => {

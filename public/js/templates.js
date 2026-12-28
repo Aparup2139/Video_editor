@@ -1,6 +1,6 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
-import { beatAt, bigYearAt, cardsAt, chapterAt, finaleAt, flightAt, frontPageAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
+import { beatAt, bigYearAt, cardsAt, chapterAt, finaleAt, flightAt, frontPageAt, FRONT_PHOTO, yearSpelt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
 import { drawFrame as drawZoom } from './render.js';
 import { FONT, clampUnit, cover, grade, grain, headline, picture, random, shadow, soft, whole, write } from './brush.js';
 import { drawFormat } from './viral.js';
@@ -528,16 +528,16 @@ function yearLetters(ctx, W, y, h, photos, reveal, settings) {
   yearWall ??= document.createElement('canvas');
   for (const canvas of [yearMask, yearWall]) if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
 
-  const NARROW = .75, TALL = 1.6, letters = [...settings.year], mask = yearMask.getContext('2d');
+  const NARROW = .75, TALL = 1.6, year = yearSpelt(settings), letters = [...year], mask = yearMask.getContext('2d');
   mask.clearRect(0, 0, W, h);
   mask.font = `800 100px ${face(FONT)}`;
-  const hundred = mask.measureText(settings.year).width || 1;
+  const hundred = mask.measureText(year).width || 1;
   const size = Math.min(100 * W * .9 / (hundred * NARROW), h * .72 / (TALL * .74));
   mask.font = `800 ${size}px ${face(FONT)}`;
   mask.textBaseline = 'middle';
   mask.textAlign = 'left';
   mask.fillStyle = '#fff';
-  const wide = mask.measureText(settings.year).width * NARROW, tall = size * TALL * .82;
+  const wide = mask.measureText(year).width * NARROW, tall = size * TALL * .82;
   const left = (W - wide) / 2, top = (h - tall) / 2;
   // Each letter in its place, wiped on from the top.
   const spots = [];
@@ -1219,7 +1219,7 @@ function frontpage(ctx, W, H, time, photos, settings) {
   else {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, y, W, h);
-    const wide = tall ? W : W * .74, high = tall ? h * .74 : h;
+    const wide = tall ? W : W * FRONT_PHOTO, high = tall ? h * FRONT_PHOTO : h;
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, y, wide, high);
@@ -1227,7 +1227,7 @@ function frontpage(ctx, W, H, time, photos, settings) {
     picture(ctx, photos[at.photo], 0, y, wide, high, 1.02 + at.since * .05, settings);
     ctx.restore();
     // The picture sinks into black where the credits run.
-    const shade = tall ? ctx.createLinearGradient(0, y + h * .5, 0, y + h * .74) : ctx.createLinearGradient(W * .5, 0, W * .74, 0);
+    const shade = tall ? ctx.createLinearGradient(0, y + h * .5, 0, y + h * FRONT_PHOTO) : ctx.createLinearGradient(W * .5, 0, W * FRONT_PHOTO, 0);
     shade.addColorStop(0, 'rgba(0,0,0,0)');
     shade.addColorStop(1, '#000');
     ctx.fillStyle = shade;

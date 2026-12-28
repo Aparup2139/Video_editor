@@ -1,6 +1,6 @@
 // The timing of each template. Pure maths, no DOM, so it can be tested in Node.
 
-import { HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
+import { DEFAULTS, HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
 import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
@@ -299,7 +299,13 @@ export function collageAt(time, count, settings) {
 
 // Big year follows one reel shot for shot, so its times are that reel's own, in seconds.
 const REEL_BPM = 128.5, REEL_END = 22, YEAR_END = 7.67;
-const reelPace = ({ bpm }) => REEL_BPM / bpm; // a faster song plays the whole thing faster
+// How much longer or shorter than its own reel a template runs. A song at double or half the
+// reel's tempo falls on the same beats, so the nearest of those is taken and nothing is rushed.
+export const paceOf = (reel, bpm) => {
+  const ratio = reel / bpm;
+  return ratio / 2 ** Math.round(Math.log2(ratio));
+};
+const reelPace = ({ bpm }) => paceOf(REEL_BPM, bpm);
 // Each shot: when it starts, how it looks, and when each small print pops onto it.
 const BIG_YEAR = [
   [7.67], [7.83], [8.03], [8.27], [8.43], [8.6], [8.83], [9.07], [9.3], [9.67], [9.9],
@@ -319,10 +325,13 @@ const bigYearShots = BIG_YEAR.map(([at, look = 'cut', prints = []]) => ({
 }));
 export const BIG_YEAR_SHOTS = bigYearArrivals.length;
 
+// The year Big year spells, which needs letters even when the box is emptied.
+export const yearSpelt = ({ year }) => year.trim() || DEFAULTS.year;
+
 export function bigYearAt(time, count, settings) {
   const at = time / reelPace(settings);
   if (at < YEAR_END) {
-    const letters = [...settings.year].length, step = 7.48 / Math.max(4, letters);
+    const letters = [...yearSpelt(settings)].length, step = 7.48 / Math.max(4, letters);
     return { phase: 'title', reveal: Array.from({ length: letters }, (_, i) => clamp((at - .3 - i * step) / .85, 0, 1)) };
   }
   let index = bigYearShots.length - 1;
@@ -341,7 +350,7 @@ export function bigYearAt(time, count, settings) {
 // Final chapter: a tunnel of photos, the title, then a photo every half second under the credits.
 // Times are its reel's own, in seconds.
 const CHAPTER_BPM = 120, CHAPTER_END = 41.4, CHAPTER_TITLE = 5.3, CHAPTER_CUTS = 6.37, CHAPTER_SHOT = .5;
-const chapterPace = ({ bpm }) => CHAPTER_BPM / bpm;
+const chapterPace = ({ bpm }) => paceOf(CHAPTER_BPM, bpm);
 export const CHAPTER_SHOTS = Math.floor((CHAPTER_END - CHAPTER_CUTS) / CHAPTER_SHOT);
 
 export function chapterAt(time, count, settings) {
@@ -386,7 +395,7 @@ export function chapterAt(time, count, settings) {
 
 // Season finale: photos pile up round a few words, then run full screen. Times are its reel's own.
 const FINALE_BPM = 118, FINALE_END = 22.67;
-const finalePace = ({ bpm }) => FINALE_BPM / bpm;
+const finalePace = ({ bpm }) => paceOf(FINALE_BPM, bpm);
 // When each print of the pile pops on, and when each full-screen shot starts.
 const PILE = [.2, .8, 1.27, 1.8, 2.2, 2.8, 3.2, 3.67, 3.93, 4.1, 4.27, 4.4,
   4.57, 4.73, 4.9, 5.07, 5.2, 5.33, 5.47, 5.6, 5.77, 5.93, 6.1, 6.27];
@@ -432,7 +441,7 @@ export function finaleAt(time, count, settings) {
 // Recap flight: words, a plane and the title are windows onto the first photo, the camera goes
 // through the title, then the rest cut by. Times are its reel's own.
 const FLIGHT_BPM = 134.7, FLIGHT_END = 24.1;
-const flightPace = ({ bpm }) => FLIGHT_BPM / bpm;
+const flightPace = ({ bpm }) => paceOf(FLIGHT_BPM, bpm);
 const SAID = [0, 1.6, 1.87, 2, 2.33, 2.53, 2.93]; // when each of the seven words comes up
 const CITY = [11.27, 11.6, 12, 12.5, 12.93, 13.37, 13.8, 14.3, 14.7, 15.17, 15.6, 16.03, 16.47, 16.93, 17.4,
   17.83, 18.27, 18.7, 19.17, 19.6, 20.03, 20.47, 20.93, 21.37, 21.8, 22.27, 22.7, 23.13];
@@ -456,7 +465,7 @@ export function flightAt(time, count, settings) {
       title: at >= 5.3,
       shift: Math.max(0, 7.23 - at) * .425, // the title trails in behind the plane
       zoom: Math.exp(clamp(at - 7.8, 0, 3) * 1.05),
-      whole: clamp((at - 10.2) / .5, 0, 1),
+      whole: clamp((at - (settings.recapWord.trim() ? 10.2 : 8.4)) / .5, 0, 1),
       flash: clamp((at - 11.07) / .15, 0, 1),
     };
   }
@@ -484,7 +493,7 @@ export function flightAt(time, count, settings) {
 // Front page recap: headlines flick by, goodbye and welcome flash, then credits roll past the
 // photos. Times are its reel's own, mostly as frames of that 30 fps recording.
 const FRONT_BPM = 80, FRONT_END = 31;
-const frontPace = ({ bpm }) => FRONT_BPM / bpm;
+const frontPace = ({ bpm }) => paceOf(FRONT_BPM, bpm);
 const PAGES = [0, 3, 7, 11, 17, 21, 27, 33, 37, 43, 49, 53, 59, 65, 69, 76, 80, 86, 90, 96, 102, 106,
   112, 118, 122, 128, 134, 138].map(frame => frame / 30);
 // Each word screen: when it starts, which word, on white or black, and how many years on it names.
@@ -515,4 +524,25 @@ export function frontPageAt(time, count, settings) {
     roll: clamp((at - 8.7) / 22, 0, 1), // how far the credits have got
     fade: clamp((at - 30.2) / .8, 0, 1) * .9,
   };
+}
+
+// Front page recap gives its photos this share of the frame, the credits have the rest.
+export const FRONT_PHOTO = .74;
+export const frontPhotoShape = frame => (frame > 1 ? frame * FRONT_PHOTO : frame / FRONT_PHOTO);
+
+// A moment when photo `index` is on screen and settled, for the preview to rest on while it is
+// framed. The reels that follow one recording have shots too short for a fixed wait.
+export function framingAt(index, settings, count) {
+  const fixed = {
+    bigyear: () => [bigYearArrivals, REEL_END - .35, reelPace],
+    chapter: () => [Array.from({ length: CHAPTER_SHOTS }, (_, i) => CHAPTER_CUTS + i * CHAPTER_SHOT), CHAPTER_END - .5, chapterPace],
+    finale: () => [finaleArrivals, FINALE_END - .2, finalePace],
+    flight: () => [[10.8, ...CITY], 23.7, flightPace], // the first photo is whole just before the cuts
+    frontpage: () => [SNAPS, 30.2, frontPace],
+  }[settings.template];
+  const [arrivals, fading, pace] = fixed?.() ?? [[]];
+  const from = arrivals[index];
+  if (from === undefined) return startOf(index, settings, count) + .6;
+  const wait = index + 1 < arrivals.length ? (arrivals[index + 1] - from) * .75 : fading - from;
+  return (from + clamp(wait, .02, .35)) * pace(settings);
 }
