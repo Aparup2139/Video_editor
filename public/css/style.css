@@ -78,6 +78,10 @@ h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; m
 .groups button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
 .groups button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 var(--edge); }
 .groups small { font-weight: 400; opacity: .8; }
+@media (max-width: 600px) {
+  .groups { flex-wrap: nowrap; overflow-x: auto; margin-top: 14px; padding-block: 6px 10px; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .groups button { flex: none; }
+}
 .find { max-width: 1240px; margin: 20px auto 0; padding: 0 20px; }
 .find input { display: block; width: 100%; max-width: 460px; margin-top: 8px; }
 .found { max-width: 1240px; min-height: 24px; margin: 14px auto -24px; padding: 0 20px; color: var(--soft); }

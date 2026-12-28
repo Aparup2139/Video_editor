@@ -59,6 +59,11 @@
       <option value="rewind" data-note="Months count back">Rewind</option>
       <option value="wordcut" data-note="One word on each cut">Word cuts</option>
       <option value="collage" data-note="Photos pop into a collage">Collage</option>
+      <option value="bigyear" data-note="Your year built from photos">Big year</option>
+      <option value="chapter" data-note="A photo tunnel, then movie credits">Final chapter</option>
+      <option value="finale" data-note="A photo pile, then fast cuts">Season finale</option>
+      <option value="flight" data-note="A plane, a zoom, then quick cuts">Recap flight</option>
+      <option value="frontpage" data-note="Headlines, then rolling credits">Front page recap</option>
     </select>
 </section>
 
@@ -167,22 +172,27 @@
       </div>
       <label data-for="wordcut"><span>Words: one a beat. Join two with -, hold one with (2)</span><textarea id="script" rows="5" maxlength="900"></textarea></label>
       <label data-for="wordcut"><span>Big last word</span><input type="text" id="signoff" maxlength="14"></label>
+      <label data-for="flight"><span>Opening words, one at a time</span><input type="text" id="hook" maxlength="80"></label>
+      <label data-for="flight frontpage"><span>Word after the year</span><input type="text" id="recapWord" maxlength="12"></label>
+      <label data-for="finale"><span>Words, one line a screen</span><textarea id="wrapWords" rows="4" maxlength="120"></textarea></label>
       <label data-for="collage"><span>Caption</span><input type="text" id="caption" maxlength="60"></label>
       <label data-for="remember"><span>Opening word</span><input type="text" id="title" maxlength="14"></label>
-      <label data-for="theend"><span>Big letters</span><input type="text" id="curtain" maxlength="12"></label>
-      <label data-for="goodbye"><span>Goodbye word</span><input type="text" id="farewell" maxlength="14"></label>
-      <label data-for="remember goodbye theend rewind"><span>Year</span><input type="text" id="year" maxlength="8"></label>
+      <label data-for="theend chapter"><span>Big letters</span><input type="text" id="curtain" maxlength="12"></label>
+      <label data-for="goodbye frontpage"><span>Goodbye word</span><input type="text" id="farewell" maxlength="14"></label>
+      <label data-for="frontpage"><span>Welcome word</span><input type="text" id="welcomeWord" maxlength="14"></label>
+      <label data-for="remember goodbye theend rewind bigyear chapter finale flight frontpage"><span>Year</span><input type="text" id="year" maxlength="8"></label>
       <label data-for="remember"><span>Last word</span><input type="text" id="ending" maxlength="14"></label>
-      <label data-for="theend rewind"><span>Your name</span><input type="text" id="name" maxlength="30" placeholder="Shown in the credits" autocomplete="off"></label>
+      <label data-for="theend rewind chapter"><span>Your name</span><input type="text" id="name" maxlength="30" placeholder="Shown in the credits" autocomplete="off"></label>
       <p id="nameWarning" hidden>The video still says “your name”. Type yours above.</p>
       <label data-for="remember"><span>Credits, one line each</span><textarea id="credits" rows="10" maxlength="900"></textarea></label>
-      <label data-for="theend"><span>Credits, one line each</span><textarea id="endCredits" rows="10" maxlength="900"></textarea></label>
+      <label data-for="frontpage"><span>Credits, one line each</span><textarea id="scrollCredits" rows="10" maxlength="900"></textarea></label>
+      <label data-for="theend chapter"><span>Credits, one line each</span><textarea id="endCredits" rows="10" maxlength="900"></textarea></label>
       <label data-for="rewind"><span>Credits, one line each</span><textarea id="rewindCredits" rows="10" maxlength="900"></textarea></label>
     </div>
 
     <div class="fields" data-panel="timing" hidden>
       <label data-for="zoom polaroid magazine"><span>Seconds per photo: <output id="secondsOut"></output></span><input type="range" id="seconds" min="1" max="4" step="0.01"></label>
-      <label data-for="beat remember goodbye theend rewind wordcut collage viral"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
+      <label data-for="beat remember goodbye theend rewind wordcut collage bigyear chapter finale flight frontpage viral"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
     </div>
 
     <div class="fields" data-panel="look" hidden>
@@ -199,11 +209,19 @@
         <option value="1.25">4:5 on black</option>
         <option value="1.7777777777777777">Full screen 9:16</option>
       </select></label>
-      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage viral">Photos<select id="fit">
+      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage bigyear chapter finale flight frontpage viral">Photos<select id="fit">
         <option value="whole">Show the whole photo</option>
         <option value="fill">Fill the screen (crops the edges)</option>
       </select></label>
-      <label data-for="remember goodbye theend rewind wordcut">Video shape<select id="frame">
+      <label data-for="flight">Transition<select id="transition">
+        <option value="mixed">Mixed</option>
+        <option value="whip">Whip slide</option>
+        <option value="zoom">Zoom punch</option>
+        <option value="spin">Spin</option>
+        <option value="glitch">Colour glitch</option>
+        <option value="cut">Hard cuts (as the reel)</option>
+      </select></label>
+      <label data-for="remember goodbye theend rewind wordcut bigyear chapter flight frontpage">Video shape<select id="frame">
         <option value="1.7777777777777777">Full screen 9:16</option>
         <option value="0.5625">Wide 16:9 on black</option>
       </select></label>

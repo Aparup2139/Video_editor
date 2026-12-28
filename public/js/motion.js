@@ -22,6 +22,19 @@ export const DEFAULTS = {
   // Word cuts: one word to a photo, then the sign-off.
   script: 'तूने अभी देखा नहीं देखा है-तो जाना नहीं जाना है-तो माना नहीं मुझे पहचानना(2) नहीं दुनिया(2) दीवानी मेरी मेरे पीछे पीछे भागी किस में है दम यहां ठहरे जो मेरे आगे मेरे आगे आना नहीं देखो टकराना(2) नहीं किसी से भी हारे नहीं',
   signoff: 'हम 👊',
+  hook: 'wait what\'s the song that goes like', // Recap flight, a word at a time
+  recapWord: 'recap',
+  welcomeWord: 'welcome', // Front page recap, before the next year
+  scrollCredits: [ // Front page recap, {year} is the year typed
+    'END OF AN ERA', '', 'a year of', 'small wins, wrong turns', 'and days worth keeping', '',
+    'produced by', 'time', '', 'directed by', 'life', '', 'written by', 'everything we did', '',
+    'featuring', 'every laugh, every late night,', 'every hello and goodbye', '',
+    'music by', 'the songs we played too often', '',
+    'special thanks to', 'the ones who stayed,', 'the ones passing through,', 'and you', '',
+    'thank you, {year}', '', 'until the next chapter', '', 'THE END',
+  ].join('\n'),
+  transition: 'mixed', // Recap flight, photo to photo
+  wrapWords: 'and with that\nseason\ncomes to an end\ngoodnight', // Season finale, a line a screen
   caption: 'the people who made this year better 🤍', // across the collage
   rewindCredits: [
     'starring', 'your name', '',

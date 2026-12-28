@@ -1,6 +1,6 @@
 // Finding a template: by words, and by how many photos there are. No DOM.
 
-import { FORMATS, GROUPS, formatNeeds } from './formats.js';
+import { FORMATS, GROUPS, formatNeeds, groupOf } from './formats.js';
 import { photosNeeded } from './timelines.js';
 import { photoGap } from './tips.js';
 
@@ -8,7 +8,7 @@ import { photoGap } from './tips.js';
 const ALSO = {
   zoom: 'infinite nested calm travel', polaroid: 'print table retro memories', beat: 'fast music party', magazine: 'cover fashion editorial',
   remember: 'year recap movie credits', goodbye: 'farewell year recap retro film', theend: 'movie credits year recap', rewind: 'year recap tape vhs calendar months',
-  wordcut: 'lyrics song captions fast', collage: 'scrapbook friends many photos',
+  wordcut: 'lyrics song captions fast', collage: 'scrapbook friends many photos', bigyear: 'travel trip recap letters montage', chapter: 'the end movie film credits tunnel recap', finale: 'season wrap goodnight collage pile friends recap', flight: 'travel trip recap airplane plane city words zoom', frontpage: 'newspaper headline news goodbye welcome new year credits recap',
   pov: 'reaction funny relatable', skit: 'comedy funny chat dialogue friends', headline: 'news newspaper funny', series: 'challenge daily habit progress',
   beforeafter: 'transformation glow up makeover results', lesson: 'tutorial how to tips teach education', versus: 'compare comparison battle choose',
   stat: 'numbers statistics data year recap', cliffhanger: 'suspense mystery reveal', price: 'cost money quiz game shopping', waitfor: 'suspense countdown surprise reveal',
@@ -24,7 +24,7 @@ const plain = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u03
 // Whether every word typed begins a word somewhere in the template's description.
 export function matches(query, template, name, note) {
   const format = FORMATS[template];
-  const words = plain([name, note, ALSO[template] ?? '', GROUPS[format?.group ?? 'classic'], format?.words.head ?? ''].join(' ')).split(/[^\p{L}\p{N}]+/u);
+  const words = plain([name, note, ALSO[template] ?? '', GROUPS[groupOf(template)], format?.words.head ?? ''].join(' ')).split(/[^\p{L}\p{N}]+/u);
   return plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(typed => words.some(word => word.startsWith(typed)));
 }
 
