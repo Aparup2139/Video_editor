@@ -15,7 +15,7 @@ import { samplePhotos } from './samples.js';
 import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
 import { createScene } from './scene.js';
-import { startCoverflow, startEffects, startPhone, still } from './effects.js';
+import { startCoverflow, startEffects, startPhone, calm } from './effects.js';
 
 const $ = id => document.getElementById(id);
 const WHOLE = { cx: .5, cy: .5, size: 1 };
@@ -80,14 +80,15 @@ const watcher = new IntersectionObserver(entries => {
   runScene();
 });
 let scene = null;      // the 3D drum, once it has loaded
+let drumPaused = false;
 let hovered = null;    // the template card under the pointer
 let hoveredSince = 0;
 
 // The drum rests while it is out of sight, and while a video is being made.
-const runScene = () => scene?.run(onScreen.has($('scene')) && !busy);
+const runScene = () => scene?.run(onScreen.has($('scene')) && !busy && !drumPaused);
 
 function decorate(now) {
-  if (still) return;
+  if (calm) return;
   // The picked card plays along with the preview, and the one under the pointer plays by itself.
   if (onScreen.has($('picker'))) {
     const picked = $('picker').querySelector('[aria-pressed=true]');
@@ -162,7 +163,7 @@ function refresh() {
     if (picked && !was) coverflow.centre(card);
     if (!picked && was && photos.length) drawCard(card);
   }
-  $('prevLook').disabled = $('nextLook').disabled = $('heroAdd').disabled = busy;
+  $('prevLook').disabled = $('nextLook').disabled = $('heroAdd').disabled = $('motion').disabled = busy;
   runScene();
   drawPosters();
 
@@ -490,7 +491,17 @@ $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = e => { setPlaying(false); time = e.target.value * total(); paint(); };
 
 $('add').onclick = () => $('file').click();
-$('heroAdd').onclick = () => { $('file').click(); $('file').addEventListener('change', () => $('studio').scrollIntoView({ behavior: still ? 'instant' : 'smooth' }), { once: true }); };
+$('heroAdd').onclick = () => { $('file').click(); $('file').addEventListener('change', () => $('studio').scrollIntoView({ behavior: calm ? 'instant' : 'smooth' }), { once: true }); };
+$('spin').onclick = () => {
+  drumPaused = !drumPaused;
+  $('spin').textContent = drumPaused ? 'Turn the drum' : 'Pause';
+  runScene();
+};
+$('motion').textContent = calm ? 'Turn on all animation' : 'Less animation';
+$('motion').onclick = () => {
+  try { localStorage.setItem('recap-motion', calm ? 'full' : 'calm'); } catch { return say('This browser cannot remember that choice.'); }
+  location.reload();
+};
 $('flip').onclick = () => turnPhone(!$('phone').classList.contains('flipped'));
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('earlier').onclick = () => movePhoto(-1);
@@ -662,14 +673,15 @@ refresh();
 paint();
 requestAnimationFrame(now => { last = now; tick(now); });
 
-createScene($('scene'), { still }).then(made => {
+createScene($('scene'), { calm }).then(made => {
   if (!made) return;
   scene = made;
   document.body.classList.add('has-scene');
+  $('spin').hidden = false;
   const dive = () => {
     const depth = Math.min(1, Math.max(0, scrollY / Math.max(1, $('top').offsetHeight - innerHeight)));
     scene.setDive(depth);
-    if (still) return;
+    if (calm) return;
     const intro = document.querySelector('.intro'), shown = Math.max(0, 1 - depth * 3.2);
     intro.style.opacity = shown;
     intro.style.visibility = shown ? '' : 'hidden';

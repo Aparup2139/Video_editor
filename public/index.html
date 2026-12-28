@@ -12,6 +12,14 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/anybody-title.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Less motion for visitors whose system asks for it, until they choose for themselves.
+{
+  let choice = null;
+  try { choice = localStorage.getItem('recap-motion'); } catch { /* not remembered */ }
+  document.documentElement.classList.toggle('calm', choice ? choice === 'calm' : matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+</script>
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/main.js"></script>
 </head>
@@ -26,6 +34,7 @@
       <div class="row"><button class="primary" id="heroAdd">Add photos</button><a class="button" href="#looks">See the templates</a></div>
       <p class="byline">by <a href="https://github.com/Aparup2139">Aparup</a></p>
     </div>
+    <div class="motion"><button id="spin" hidden>Pause</button><button id="motion"></button></div>
   </div>
 </header>
 

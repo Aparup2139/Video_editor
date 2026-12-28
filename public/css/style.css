@@ -67,6 +67,10 @@ h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; m
 .intro .row { justify-content: center; }
 .intro .byline { margin-top: 14px; font-size: 15px; color: var(--soft); }
 
+/* drum controls, in the corner */
+.motion { position: absolute; z-index: 2; top: 14px; right: 14px; display: flex; gap: 8px; }
+.motion button { min-height: 44px; padding: 8px 14px; background: #ffffffd9; font-size: 14px; }
+
 /* ---------- template coverflow ---------- */
 .looks { position: relative; z-index: 1; padding: 72px 0 40px; overflow-x: clip; }
 .title-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 1240px; margin: auto; padding: 0 20px; }
@@ -181,8 +185,8 @@ footer { max-width: 1240px; margin: auto; padding: 24px 20px 48px; color: var(--
 @media (max-width: 440px) {
   .panel .grid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .hero { height: 100vh; height: 100svh; margin: 0; }
-}
+
+/* Less motion: the drum still turns slowly, and everything else holds still. */
+.calm { scroll-behavior: auto; }
+.calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
+.calm .hero { height: 100vh; height: 100svh; }
