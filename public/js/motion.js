@@ -22,6 +22,7 @@ export const DEFAULTS = {
   // Word cuts: one word to a photo, then the sign-off.
   script: 'तूने अभी देखा नहीं देखा है-तो जाना नहीं जाना है-तो माना नहीं मुझे पहचानना(2) नहीं दुनिया(2) दीवानी मेरी मेरे पीछे पीछे भागी किस में है दम यहां ठहरे जो मेरे आगे मेरे आगे आना नहीं देखो टकराना(2) नहीं किसी से भी हारे नहीं',
   signoff: 'हम 👊',
+  wrapWords: 'and with that\nseason\ncomes to an end\ngoodnight', // Season finale, a line a screen
   caption: 'the people who made this year better 🤍', // across the collage
   rewindCredits: [
     'starring', 'your name', '',

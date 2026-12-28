@@ -20,6 +20,14 @@ export function textMoment(field, count, settings) {
   if (field === 'signoff') return length - .5;
   if (field === 'caption') return beat * 6; // every print of the first page is down
   if (template === 'bigyear' && field === 'year') return 7.4 * 128.5 / bpm; // every letter is in
+  if (template === 'finale') {
+    if (field === 'year') return 2.9 * 118 / bpm;
+    if (field === 'wrapWords') return 5.1 * 118 / bpm; // "comes to an end" is all up
+  }
+  if (template === 'chapter') {
+    if (field === 'curtain' || field === 'year') return 5.9 * 120 / bpm;
+    if (field === 'endCredits' || field === 'name') return 15 * 120 / bpm;
+  }
   if (field === 'left' || field === 'right') {
     if (template === 'polaroid') return startOf(Math.min(count - 1, 3), settings, count) + .95;
     if (template === 'beat') return beat * .7;

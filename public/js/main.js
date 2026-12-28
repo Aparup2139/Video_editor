@@ -220,7 +220,7 @@ function refresh() {
 
   // Show only the controls the picked template uses.
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').some(name => name === settings.template || (name === 'viral' && isFormat()));
-  const credits = { theend: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
+  const credits = { theend: settings.endCredits, chapter: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
   $('nameWarning').hidden = !credits?.includes('your name') || Boolean(settings.name.trim());
   const magazine = settings.template === 'magazine';
   $('leftLabel').textContent = magazine ? 'Magazine name' : 'Text on the left';
@@ -235,7 +235,7 @@ function refresh() {
 /* ---------- template cards ---------- */
 
 // Which piece of text each card is pictured at.
-const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption', bigyear: 'year' };
+const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption', bigyear: 'year', chapter: 'curtain', finale: 'year' };
 let pictured = []; // the photos the cards were last drawn from
 
 for (const [id, { name, note }] of Object.entries(FORMATS)) {
@@ -460,7 +460,7 @@ function drawEditor() {
 
 // The shape of the picture the photo has to fill.
 const frameShape = () => (['zoom', 'collage'].includes(settings.template) ? settings.shape
-  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear'].includes(settings.template) ? settings.frame : 16 / 9);
+  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear', 'chapter'].includes(settings.template) ? settings.frame : 16 / 9);
 
 function drawCrop() {
   const canvas = $('crop'), photo = photos[selected];
@@ -901,7 +901,7 @@ $('defaultSong').onclick = () => {
 for (const event of ['pointerdown', 'keydown']) addEventListener(event, unlock);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
-const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name', 'script', 'signoff', 'caption'];
+const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name', 'script', 'signoff', 'caption', 'wrapWords'];
 for (const key of Object.keys(DEFAULTS)) {
   $(key).oninput = e => {
     settings[key] = TEXT.includes(key) ? e.target.value : +e.target.value;

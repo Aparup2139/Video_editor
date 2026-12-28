@@ -1,9 +1,11 @@
 // How many photos suit each template.
 
 import { FORMATS } from './formats.js';
-import { BIG_YEAR_SHOTS } from './timelines.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS } from './timelines.js';
 
-const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50], bigyear: [20, BIG_YEAR_SHOTS] };
+const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50], bigyear: [20, BIG_YEAR_SHOTS], chapter: [30, CHAPTER_SHOTS], finale: [24, FINALE_SPOTS] };
+// Templates with a fixed number of shots, each able to take its own photo.
+const FIXED = { bigyear: 'shot', chapter: 'cut', finale: 'spot' };
 const HEAVY = 100; // beyond this, loading and exporting get slow on small devices
 
 // How far `count` photos are from what a template wants: 0 is a fit. `needed` is its exact number, if it has one.
@@ -20,10 +22,11 @@ export function photoTip(template, count, needed, timed) {
     if (count > needed) return `${exact} You have ${count}, so words start again. Remove ${count - needed} for an exact fit.`;
     return `${exact} You have ${count}: just right.`;
   }
-  if (template === 'bigyear') {
-    const best = `Use at least 20 photos; ${BIG_YEAR_SHOTS} give every shot a new one.`;
-    if (count < 20) return `${best} Add ${20 - count} more.`;
-    if (count > BIG_YEAR_SHOTS) return `${best} You have ${count}, so only the first ${BIG_YEAR_SHOTS} are used.`;
+  if (template in FIXED) {
+    const [least, shots] = RANGES[template];
+    const best = `Use at least ${least} photos; ${shots} give every ${FIXED[template]} a new one.`;
+    if (count < least) return `${best} Add ${least - count} more.`;
+    if (count > shots) return `${best} You have ${count}, so only the first ${shots} are used.`;
     return `${best} You have ${count}: good.`;
   }
   if (FORMATS[template] && needed) {

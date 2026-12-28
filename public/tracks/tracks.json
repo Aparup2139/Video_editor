@@ -5,5 +5,7 @@
   "rewind": { "file": "rewind.m4a", "bpm": 129, "offset": 0.114 },
   "wordcut": { "file": "wordcut.m4a", "bpm": 93, "offset": 0.133, "beat": 0.2565 },
   "collage": { "file": "collage.m4a", "bpm": 140, "offset": 0.357 },
-  "bigyear": { "file": "bigyear.m4a", "bpm": 128.5, "offset": 0 }
+  "bigyear": { "file": "bigyear.m4a", "bpm": 128.5, "offset": 0 },
+  "chapter": { "file": "chapter.m4a", "bpm": 120, "offset": 0 },
+  "finale": { "file": "finale.m4a", "bpm": 118, "offset": 0 }
 }

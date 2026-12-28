@@ -10,11 +10,11 @@ import { copyFor } from '../public/js/render.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
 import { STARTERS } from '../public/js/samples.js';
-import { BIG_YEAR_SHOTS, bigYearAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, bigYearAt, chapterAt, finaleAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
 
-const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', ...Object.keys(FORMATS)];
+const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', ...Object.keys(FORMATS)];
 
 // A canvas that accepts every drawing call and counts the pictures drawn.
 function canvas(drawn) {
@@ -79,6 +79,44 @@ test('big year spells the year from photos, then cuts in time with its reel', ()
   assert.equal(songStart(0, settings), 0);
 });
 
+test('final chapter flies photos in, holds its title, then cuts every half second under the credits', () => {
+  const settings = { ...DEFAULTS, template: 'chapter', bpm: 120 };
+  const at = time => chapterAt(time, 80, settings);
+  assert.equal(lengthOf(80, settings), 41.4);
+  assert.equal(at(2).phase, 'tunnel');
+  assert.ok(at(2).rings.length > 1);
+  assert.ok(at(5.2).rings.every(ring => ring.size < .05), 'the photos have left the title alone');
+  assert.equal(at(5.8).phase, 'title');
+  assert.equal(at(6.4).phase, 'credits');
+  assert.equal(at(6.9).photo, at(6.4).photo + 1);
+  assert.equal(at(41.3).scroll, 1);
+  assert.equal(CHAPTER_SHOTS, 70);
+  // The opening bends, the title rushes forward into a blur, and two moments flash black and white.
+  assert.equal(at(0).bend, 0);
+  assert.ok(at(.8).bend > .05);
+  assert.ok(at(6.3).push > .5 && at(6.4).blur > .02 && at(8).blur < .01);
+  assert.deepEqual([3.7, 7.4, 8].map(time => at(time).mono), [true, true, false]);
+  assert.match(photoTip('chapter', 5), /at least 30 photos.*Add 25 more/);
+  assert.match(photoTip('chapter', 90), /only the first 70/);
+});
+
+test('season finale piles photos up, then runs them full screen', () => {
+  const settings = { ...DEFAULTS, template: 'finale', bpm: 118 };
+  const at = time => finaleAt(time, 70, settings);
+  assert.equal(lengthOf(70, settings), 22.67);
+  assert.deepEqual([.1, 1, 6.4].map(time => at(time).cards.length), [0, 2, 24]);
+  assert.deepEqual([1.6, 2.9].map(time => at(time).words.year), ['2021', '2026']);
+  assert.ok(at(6.8).wipe > 0 && at(6.8).wipe < 1, 'the first full photo wipes over the pile');
+  assert.equal(at(7.6).wipe, 1);
+  const seen = new Set();
+  for (let time = 0; time < 22.6; time += .02) {
+    at(time).cards.forEach(card => seen.add(card.photo));
+    if (at(time).phase === 'full') seen.add(at(time).photo);
+  }
+  assert.equal(seen.size, FINALE_SPOTS);
+  assert.match(photoTip('finale', 5), /at least 24 photos.*Add 19 more/);
+});
+
 test('word cuts ask for exactly one photo a word and one more', () => {
   const settings = { ...DEFAULTS, template: 'wordcut', script: ' one two   three ' };
   assert.equal(photosNeeded(settings), 4);
@@ -133,7 +171,7 @@ test('each default track is a sound-only file, and the visitor choice wins over 
     assert.ok(bytes.includes('soun') && !bytes.includes('vide'), `${entry.file} must be sound only`);
     assert.equal(defaultTrack(list, template, { removed: true }), null);
   }
-  for (const template of ['wordcut', 'collage', 'bigyear']) assert.ok(template in list, `${template} has no default track`);
+  for (const template of ['wordcut', 'collage', 'bigyear', 'chapter', 'finale']) assert.ok(template in list, `${template} has no default track`);
 });
 
 test('sample scenes never overwrite the saved photos', () => {

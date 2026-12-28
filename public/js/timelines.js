@@ -4,7 +4,7 @@ import { HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
 import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
-const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear']; // templates that change photo on each beat
+const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale']; // templates that change photo on each beat
 // Word cuts change twice a beat, so each word stays short.
 const wordStep = settings => .5 * beatOf(settings);
 const stepOf = settings => (settings.template === 'wordcut' ? wordStep(settings)
@@ -51,6 +51,8 @@ const cutStarts = (count, shots, settings) => startsOf(shots, settings, shot => 
 export function lengthOf(count, settings) {
   if (isFormat(settings)) return formatLength(count, settings);
   if (settings.template === 'bigyear') return REEL_END * reelPace(settings);
+  if (settings.template === 'chapter') return CHAPTER_END * chapterPace(settings);
+  if (settings.template === 'finale') return FINALE_END * finalePace(settings);
   if (isZoom(settings)) return duration(count, settings.seconds, settings.holds);
   if (settings.template === 'remember') return leadOf(settings) + cutStarts(count, shotsOf(count), settings).at(-1) + TAIL;
   if (settings.template === 'goodbye') return leadOf(settings) + cutStarts(count, cutsOf(count), settings).at(-1) + 1.5;
@@ -66,6 +68,8 @@ export function startOf(index, settings, count = index + 1) {
   if (!index) return 0;
   if (isFormat(settings)) return formatStart(index, count, settings);
   if (settings.template === 'bigyear') return Math.max(0, ((bigYearArrivals[index] ?? 0) - .1) * reelPace(settings));
+  if (settings.template === 'chapter') return index < CHAPTER_SHOTS ? (CHAPTER_CUTS + index * CHAPTER_SHOT - .1) * chapterPace(settings) : 0;
+  if (settings.template === 'finale') return Math.max(0, ((finaleArrivals[index] ?? 0) - .1) * finalePace(settings));
   if (settings.template === 'collage') {
     const beat = beatOf(settings);
     return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;
@@ -327,5 +331,96 @@ export function bigYearAt(time, count, settings) {
     since: Math.max(0, at - shot.at),
     cards: shot.prints.filter(print => print.at <= at + 1e-9).map((print, slot) => ({ slot, photo: print.photo % count, age: at - print.at })),
     fade: clamp((at - (REEL_END - .35)) / .35, 0, 1),
+  };
+}
+
+// Final chapter: a tunnel of photos, the title, then a photo every half second under the credits.
+// Times are its reel's own, in seconds.
+const CHAPTER_BPM = 120, CHAPTER_END = 41.4, CHAPTER_TITLE = 5.3, CHAPTER_CUTS = 6.37, CHAPTER_SHOT = .5;
+const chapterPace = ({ bpm }) => CHAPTER_BPM / bpm;
+export const CHAPTER_SHOTS = Math.floor((CHAPTER_END - CHAPTER_CUTS) / CHAPTER_SHOT);
+
+export function chapterAt(time, count, settings) {
+  const at = time / chapterPace(settings);
+  // Besides the pictures, each moment says how the lens bends, blurs and splits its colours.
+  if (at < CHAPTER_TITLE) {
+    const away = 1 - clamp((at - 4.3) / .9, 0, 1); // everything is pulled into the middle
+    const rings = [];
+    // Newest first: it is the biggest, and the older ones sit on top of it.
+    for (let born = 3.4, ring = 6; ring >= 0; born -= .55, ring--) {
+      if (born > at || 2.1 * Math.exp(born - at) < .3) continue; // gone into the distance
+      rings.push({ size: 2.1 * Math.exp(born - at) * away, photos: [0, 1, 2, 3].map(side => (1 + ring * 4 + side) % count) });
+    }
+    return {
+      phase: 'tunnel', rings, centre: (at < 1.6 ? Math.exp(-Math.max(0, at - .15)) : 0) * away, title: clamp((at - .9) / .5, 0, 1),
+      bend: .14 * clamp(at / .6, 0, 1) * (1 - .5 * clamp((at - 1.5) / 2, 0, 1)),
+      blur: .009 * clamp((at - .3) / .7, 0, 1) + .02 * clamp((at - 4.3) / .9, 0, 1),
+      split: .02 * clamp(at / .6, 0, 1),
+      mono: at >= 3.66 && at < 3.8,
+    };
+  }
+  if (at < CHAPTER_CUTS) {
+    const flicker = [5.63, 5.77, 6].filter(t => at >= t).length;
+    const push = clamp((at - 5.9) / (CHAPTER_CUTS - 5.9), 0, 1); // the title rushes at the camera
+    return { phase: 'title', photo: (flicker + 1) % count, push, bend: 0, blur: .004 + .06 * push, split: .003 + .012 * push, mono: false };
+  }
+  const since = at - CHAPTER_CUTS;
+  const shot = Math.min(CHAPTER_SHOTS - 1, Math.floor(since / CHAPTER_SHOT + 1e-9));
+  const flash = clamp(1 - since / .45, 0, 1);
+  return {
+    phase: 'credits',
+    shot,
+    photo: shot % count,
+    since: since - shot * CHAPTER_SHOT,
+    flash,
+    bend: 0, blur: .004 + .07 * flash, split: .002 + .012 * flash,
+    mono: shot === 2 && since - 2 * CHAPTER_SHOT < .14,
+    scroll: clamp(since / (41 - CHAPTER_CUTS), 0, 1),
+    fade: clamp((at - CHAPTER_END + .5) / .5, 0, 1),
+  };
+}
+
+// Season finale: photos pile up round a few words, then run full screen. Times are its reel's own.
+const FINALE_BPM = 118, FINALE_END = 22.67;
+const finalePace = ({ bpm }) => FINALE_BPM / bpm;
+// When each print of the pile pops on, and when each full-screen shot starts.
+const PILE = [.2, .8, 1.27, 1.8, 2.2, 2.8, 3.2, 3.67, 3.93, 4.1, 4.27, 4.4,
+  4.57, 4.73, 4.9, 5.07, 5.2, 5.33, 5.47, 5.6, 5.77, 5.93, 6.1, 6.27];
+const RUN = [6.45, 7.5, 7.9, 8.47, 8.97, 9.5, 9.97, 10.5, 11, 11.53, 11.73, 11.9, 12.07, 12.57, 13.07, 13.6,
+  14.1, 14.27, 14.43, 14.57, 15.1, 15.6, 16.1, 16.63, 17.13, 17.63, 18.13, 18.63, 19.17, 19.67, 19.83, 20,
+  20.13, 20.67, 21.17, 21.67, 22.17, 22.33, 22.5];
+// The colours the lights throw over the first full shot.
+const STROBE = [[6.83, 'white'], [7.03, 'red'], [7.13, 'dark'], [7.2, 'red'], [7.25, 'blue'], [7.33, 'pink'], [7.4, 'dark']];
+const finaleArrivals = [...PILE, ...RUN];
+export const FINALE_SPOTS = finaleArrivals.length;
+
+// The words in the middle of the pile: which screen of them, how much of it, and the year so far.
+function finaleWords(at, settings) {
+  const since = times => times.filter(t => at >= t).length;
+  if (at < 1.47) return { screen: 0, shown: since([.4, .8, 1]), age: at - .4 };
+  if (at < 4.07) {
+    const step = since([1.8, 2, 2.2, 2.4, 2.8]), year = /^\d+$/.test(settings.year) ? String(settings.year - 5 + step) : settings.year;
+    return { screen: 1, shown: at >= 3 ? 2 : 1, year, age: at - 1.47 };
+  }
+  if (at < 5.6) return { screen: 2, shown: since([4.17, 4.33, 4.5, 4.67]), big: at >= 4.83, age: at - 4.07 };
+  return { screen: 3, shown: 1, age: at - 5.73 };
+}
+
+export function finaleAt(time, count, settings) {
+  const at = time / finalePace(settings);
+  const cards = PILE.filter(t => t <= at + 1e-9).map((t, slot) => ({ slot, photo: slot % count, age: at - t }));
+  if (at < RUN[0]) return { phase: 'pile', cards, words: finaleWords(at, settings), wipe: 0, fade: 0 };
+  let shot = RUN.length - 1;
+  while (shot > 0 && RUN[shot] > at + 1e-9) shot--;
+  return {
+    phase: 'full',
+    cards,
+    shot,
+    photo: (PILE.length + shot) % count,
+    since: Math.max(0, at - RUN[shot]),
+    wipe: shot ? 1 : clamp((at - RUN[0]) / .7, 0, 1),
+    tint: shot ? null : STROBE.findLast(([t]) => at >= t)?.[1] ?? null,
+    dip: shot === 1 ? clamp(1 - (at - RUN[1]) / .15, 0, 1) : 0, // it comes up out of the dark
+    fade: clamp((at - FINALE_END + .2) / .2, 0, 1),
   };
 }
