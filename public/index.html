@@ -78,6 +78,10 @@
     <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the reel">
     <span id="clock">0.0s</span>
   </div>
+  <div class="edits">
+    <div class="history" role="group" aria-label="History"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+    <button id="cover">Save this frame as cover</button>
+  </div>
   <div id="done" hidden>
     <a class="button primary" id="save">Save MP4</a>
     <button id="share" hidden>Share</button>
@@ -215,6 +219,7 @@
     <ol>
       <li>A song added here is saved inside the video. Instagram may mute or block music you do not have the rights to.</li>
       <li>To use Instagram audio instead, remove the song here and add it inside Instagram.</li>
+      <li>For a cover, stop the preview on a good frame and press “Save this frame as cover”. Then pick that picture when Instagram asks for a cover. The profile grid trims its top and bottom.</li>
       <li>If cuts miss the beat, move “Song speed” or “Seconds per photo”, then save again.</li>
     </ol>
   </details>

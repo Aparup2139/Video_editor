@@ -18,6 +18,9 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 - 4:3, 4:5 and full-screen 9:16 frames
 - Search for templates, and suggestions that fit the number of photos you added
 - Crop, zoom and time each photo on its own
+- Undo and redo, with the buttons or the keyboard
+- Opens HEIC photos from iPhones in any browser
+- Saves any frame as a 1080 × 1920 cover picture
 - Your own font, text colour, highlight colour and text position for each template
 - Adjustable text, timing and tile size
 - Remembers your photos and settings in your own browser
@@ -104,6 +107,8 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/find.js` | Template search and suggestions. No DOM, covered by tests |
 | `public/js/brush.js` | Drawing helpers shared by every template |
 | `public/js/photos.js` | Loads images and finds the empty spot |
+| `public/js/heic.js`, `heic-worker.js` | Turn HEIC photos into JPGs where the browser cannot open them |
+| `public/js/history.js` | Undo and redo. No DOM, covered by tests |
 | `public/js/beats.js` | Finds the tempo and first beat of a song. No DOM, covered by tests |
 | `public/js/audio.js` | Plays the song with the preview and cuts it for the export |
 | `public/js/encode.js` | Encodes the frames to a video file |
@@ -133,19 +138,20 @@ To change the feel, edit the keyframes at the top of `motion.js`.
 | Browsers with WebCodecs H.264 encoding, such as Chrome and Edge | MP4, usually faster than real time |
 | Others | Recorded in real time, as MP4 or WebM depending on the browser |
 
-HEIC photos open only in browsers that can decode them. Save them as JPG first if one is refused.
+Where the browser cannot open HEIC photos, a decoder is fetched the first time one is added (about 1.5 MB, less if the server compresses it). The photos still never leave the device.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep it free of a build step and of runtime dependencies beyond the vendored muxer, and run `npm test` before opening a pull request.
+Issues and pull requests are welcome. Please keep it free of a build step and of runtime dependencies beyond the vendored muxer and HEIC decoder, and run `npm test` before opening a pull request.
 
 ## Credits
 
 - The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
+- [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) by struktur AG, LGPL 3, as built by [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7, unmodified, in `public/vendor/libheif`
 - [Host Grotesk](https://github.com/Element-Type/HostGrotesk) by The Host Grotesk Project Authors, SIL Open Font License 1.1, in `public/fonts`
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
 
 ## License
 
-[MIT](LICENSE). This does not cover the sample photos or songs.
+[MIT](LICENSE). This does not cover the sample photos or songs, or the HEIC decoder in `public/vendor/libheif`, which is LGPL 3.

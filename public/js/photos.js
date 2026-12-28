@@ -4,6 +4,7 @@
 
 import { cropOf } from './render.js';
 import { sideFor } from './motion.js';
+import { heicToJpeg, isHeic } from './heic.js';
 
 const isPhone = /iPhone|iPad|Android/i.test(globalThis.navigator?.userAgent ?? '');
 
@@ -31,10 +32,17 @@ export function makePhoto(source, width, height, settings, extra = {}, count = 1
   return photo;
 }
 
-// Throws if the browser cannot decode the file (HEIC in most browsers).
-// `count` is how many photos the reel will hold.
+const open = blob => createImageBitmap(blob, { imageOrientation: 'from-image' });
+
+// Throws if the file cannot be opened. A HEIC photo that the browser cannot decode is kept as a
+// JPG, so that it opens quickly from then on. `count` is how many photos the reel will hold.
 export async function loadPhoto(blob, settings, extra = {}, count = 1) {
-  const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  let bitmap;
+  try { bitmap = await open(blob); } catch (error) {
+    if (!isHeic(new Uint8Array(await blob.slice(0, 256).arrayBuffer()))) throw error;
+    blob = await heicToJpeg(new Uint8Array(await blob.arrayBuffer()));
+    bitmap = await open(blob);
+  }
   try {
     return makePhoto(bitmap, bitmap.width, bitmap.height, settings, { ...extra, blob }, count);
   } finally {
