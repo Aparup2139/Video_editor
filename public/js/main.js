@@ -9,6 +9,7 @@ import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
 import { moveItem } from './order.js';
 import { textMoment } from './words.js';
+import { FIELDS, FORMATS, GROUPS, formatNeeds, wordsOf } from './formats.js';
 import { defaultTrack } from './tracks.js';
 import { findEmptySpot, fitPhoto, loadPhoto } from './photos.js';
 import { starterPhotos } from './samples.js';
@@ -32,14 +33,21 @@ const song = () => songs[settings.template];
 const chosen = {}; // template name to what the visitor saved, if anything
 let tracks = {};   // the songs that ship with the app
 
-const total = () => lengthOf(photos.length, settings);
+const isFormat = () => settings.template in FORMATS;
+// The photos in the order a template plays them. A viral format picks from the sample photos so
+// that its sample words match the pictures; a visitor's own photos always keep their order.
+const cast = (template = settings.template) => {
+  const order = photos[0]?.sample && FORMATS[template]?.sample;
+  return order && photos.length > Math.max(...order) ? order.map(i => photos[i]) : photos;
+};
+const total = () => lengthOf(cast().length, settings);
 const say = text => { $('status').textContent = text; };
 
 /* ---------- preview player ---------- */
 
 function paint() {
   const view = $('view');
-  drawFrame(view.getContext('2d'), view.width, view.height, time, photos, settings);
+  drawFrame(view.getContext('2d'), view.width, view.height, time, cast(), settings);
   if (document.body.classList.contains('editing')) $('peek').getContext('2d').drawImage(view, 0, 0, $('peek').width, $('peek').height);
   $('seek').value = time / total();
   $('clock').textContent = time.toFixed(1) + 's';
@@ -68,7 +76,8 @@ function setPlaying(value) {
 // Go to just before the selected photo takes over.
 function jumpToSelected() {
   if (busy) return;
-  time = startOf(selected, settings);
+  const shown = cast();
+  time = startOf(Math.max(0, shown.indexOf(photos[selected])), settings, shown.length);
   if (!playing) paint();
 }
 
@@ -113,7 +122,9 @@ function fillDrum() {
   if (!scene || !photos.length) return;
   const step = Math.max(1, photos.length / 11);
   const cards = Array.from({ length: Math.min(11, photos.length) }, (_, i) => forDrum(photos[Math.floor(i * step)]));
-  const frames = [...$('picker').children].filter(card => card.value !== 'zoom').map(card => card.querySelector('canvas'));
+  // A spread of the templates: every one of them would be more than the drum, or a phone, can hold.
+  const all = [...$('picker').children].filter(card => card.value !== 'zoom'), stride = Math.max(1, all.length / 11);
+  const frames = Array.from({ length: Math.min(11, all.length) }, (_, i) => all[Math.floor(i * stride)].querySelector('canvas'));
   scene.setPictures(Array.from({ length: Math.max(cards.length, frames.length) * 2 }, (_, i) => {
     const from = i % 2 ? frames : cards;
     return from[(i >> 1) % from.length];
@@ -132,7 +143,7 @@ function refresh() {
     ? 'These are sample photos. Add your own to replace them.'
     : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. ${openingLine(settings.template)}`
       : 'Add at least two photos.';
-  $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n, photosNeeded(settings), followsSong(settings));
+  $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n, isFormat() ? formatNeeds(settings) : photosNeeded(settings), followsSong(settings));
   $('strip').replaceChildren(...photos.map(thumbnail));
 
   $('add').disabled = $('addSong').disabled = busy;
@@ -154,6 +165,13 @@ function refresh() {
     input.disabled = busy;
     if (document.activeElement !== input || !TEXT.includes(key) || key === 'template') input.value = settings[key];
   }
+  if (isFormat()) for (const field of FIELDS) {
+    const input = $(field), label = FORMATS[settings.template].labels[field];
+    input.disabled = busy;
+    input.parentElement.hidden = !label;
+    $(`${field}Label`).textContent = label ?? '';
+    if (document.activeElement !== input) input.value = wordsOf(settings)[field];
+  }
   $('secondsOut').textContent = settings.seconds.toFixed(2);
   $('tileOut').textContent = (settings.tile * 100).toFixed(1) + '% of the width';
   $('bpmOut').textContent = settings.bpm;
@@ -170,7 +188,7 @@ function refresh() {
   drawPosters();
 
   // Show only the controls the picked template uses.
-  for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(settings.template);
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').some(name => name === settings.template || (name === 'viral' && isFormat()));
   const credits = { theend: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
   $('nameWarning').hidden = !credits?.includes('your name') || Boolean(settings.name.trim());
   const magazine = settings.template === 'magazine';
@@ -184,6 +202,15 @@ function refresh() {
 // Which piece of text each card is pictured at.
 const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption' };
 let pictured = []; // the photos the cards were last drawn from
+
+for (const [id, { name, note }] of Object.entries(FORMATS)) {
+  const option = new Option(name, id);
+  option.dataset.note = note;
+  $('template').append(option);
+}
+if (![...$('template').options].some(option => option.value === settings.template)) settings.template = DEFAULTS.template;
+
+const groupOf = template => FORMATS[template]?.group ?? 'classic';
 
 for (const option of $('template').options) {
   const card = document.createElement('button');
@@ -211,17 +238,41 @@ for (const option of $('template').options) {
 }
 const coverflow = startCoverflow($('picker'));
 
+// Buttons that show one kind of template at a time.
+let group = 'all';
+function showGroup(next) {
+  group = next;
+  for (const button of $('groups').children) button.setAttribute('aria-pressed', button.value === group);
+  for (const card of $('picker').children) card.hidden = group !== 'all' && groupOf(card.value) !== group;
+  const picked = [...$('picker').children].find(card => card.value === settings.template);
+  coverflow.centre(picked.hidden ? shownCards()[0] : picked, false);
+  coverflow.pose();
+}
+const shownCards = () => [...$('picker').children].filter(card => !card.hidden);
+for (const [value, label] of [['all', 'All'], ...Object.entries(GROUPS)]) {
+  const button = document.createElement('button'), count = document.createElement('small');
+  button.value = value;
+  button.textContent = label;
+  count.textContent = [...$('picker').children].filter(card => value === 'all' || groupOf(card.value) === value).length;
+  button.append(' ', count);
+  button.setAttribute('aria-pressed', value === group);
+  button.onclick = () => showGroup(value);
+  $('groups').append(button);
+}
+
 // One template card at `at` seconds, or at the moment that shows it best.
 function drawCard(card, at = null) {
   const look = { ...settings, template: card.value }, canvas = card.querySelector('canvas');
-  const moment = at === null ? textMoment(POSTERS[card.value] ?? 'left', photos.length, look) : at % lengthOf(photos.length, look);
-  drawFrame(canvas.getContext('2d'), canvas.width, canvas.height, moment, photos, look);
+  const shown = cast(card.value), length = lengthOf(shown.length, look), format = FORMATS[card.value];
+  const poster = format ? textMoment(format.poster ?? 'lines', shown.length, look) ?? textMoment('head', shown.length, look)
+    : textMoment(POSTERS[card.value] ?? 'left', shown.length, look);
+  drawFrame(canvas.getContext('2d'), canvas.width, canvas.height, at === null ? poster ?? length / 2 : at % length, shown, look);
 }
 
 // The arrows pick the template beside this one.
 const stepLook = by => {
-  const cards = [...$('picker').children], now = cards.findIndex(card => card.value === settings.template);
-  cards[(now + by + cards.length) % cards.length].click();
+  const cards = shownCards(), now = cards.findIndex(card => card.value === settings.template);
+  cards[now < 0 ? 0 : (now + by + cards.length) % cards.length].click();
 };
 $('prevLook').onclick = () => stepLook(-1);
 $('nextLook').onclick = () => stepLook(1);
@@ -252,7 +303,7 @@ const counters = [...words.querySelectorAll('input')].map(input => {
 // While a text box is in use the preview holds still on the moment that shows it.
 let resume = false;
 words.addEventListener('focusin', e => {
-  const at = textMoment(e.target.id, photos.length, settings);
+  const at = textMoment(e.target.id, cast().length, settings);
   if (at === null || !photos.length || busy) return;
   if (!document.body.classList.contains('editing')) resume = playing;
   document.body.classList.add('editing');
@@ -554,6 +605,12 @@ for (const key of Object.keys(DEFAULTS)) {
     changed();
   };
 }
+// A format's words are kept apart from the other settings, a set for each format.
+for (const field of FIELDS) $(field).oninput = e => {
+  const { template } = settings;
+  settings.formats = { ...settings.formats, [template]: { ...settings.formats?.[template], [field]: e.target.value } };
+  changed();
+};
 $('reset').onclick = () => {
   settings = { ...DEFAULTS, template: settings.template };
   if (song()) {
@@ -613,7 +670,7 @@ $('make').onclick = async () => {
   try {
     await document.fonts.load('400 40px Inter').catch(() => {});
     const track = song() && { buffer: song().buffer, start: songStart(song().offset, settings) };
-    const { blob, ext, sound } = await makeVideo(photos, settings, value => {
+    const { blob, ext, sound } = await makeVideo(cast(), settings, value => {
       $('progress').value = value;
       $('phone').style.setProperty('--made', value);
     }, track);
@@ -658,6 +715,7 @@ for (const { blob, spot, shift } of stored) {
 }
 if (!photos.length) photos = await starterPhotos(settings);
 selected = Math.min(1, photos.length - 1); // the first photo has no tile to place
+coverflow.centre([...$('picker').children].find(card => card.value === settings.template), false);
 for (const { value } of $('template').options) {
   const saved = chosen[value] = await loadSong(value);
   if (!saved?.blob) continue;

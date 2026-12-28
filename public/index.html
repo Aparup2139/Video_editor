@@ -43,6 +43,7 @@
     <h2 data-stretch>Pick a template</h2>
     <div class="arrows"><button id="prevLook" aria-label="Previous template">←</button><button id="nextLook" aria-label="Next template">→</button></div>
   </div>
+  <div id="groups" class="groups" role="group" aria-label="Kinds of template"></div>
   <div id="picker" class="picker"></div>
     <select id="template" hidden>
       <option value="goodbye" data-note="Prints, blur and film">Goodbye</option>
@@ -132,6 +133,11 @@
         <label><span id="leftLabel">Text on the left</span><input type="text" id="left" maxlength="24"></label>
         <label><span id="rightLabel">Text on the right</span><input type="text" id="right" maxlength="24"></label>
       </div>
+      <div class="fields" data-for="viral">
+        <label><span id="headLabel"></span><input type="text" id="head" maxlength="80"></label>
+        <label><span id="linesLabel"></span><textarea id="lines" rows="6" maxlength="900"></textarea></label>
+        <label><span id="endLabel"></span><input type="text" id="end" maxlength="40"></label>
+      </div>
       <label data-for="wordcut"><span>Words: one a beat. Join two with -, hold one with (2)</span><textarea id="script" rows="5" maxlength="900"></textarea></label>
       <label data-for="wordcut"><span>Big last word</span><input type="text" id="signoff" maxlength="14"></label>
       <label data-for="collage"><span>Caption</span><input type="text" id="caption" maxlength="60"></label>
@@ -149,7 +155,7 @@
 
     <div class="fields" data-panel="timing" hidden>
       <label data-for="zoom polaroid magazine"><span>Seconds per photo: <output id="secondsOut"></output></span><input type="range" id="seconds" min="1" max="4" step="0.01"></label>
-      <label data-for="beat remember goodbye theend rewind wordcut collage"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
+      <label data-for="beat remember goodbye theend rewind wordcut collage viral"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
     </div>
 
     <div class="fields" data-panel="look" hidden>
@@ -160,7 +166,7 @@
         <option value="1.25">4:5 on black</option>
         <option value="1.7777777777777777">Full screen 9:16</option>
       </select></label>
-      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage">Photos<select id="fit">
+      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage viral">Photos<select id="fit">
         <option value="whole">Show the whole photo</option>
         <option value="fill">Fill the screen (crops the edges)</option>
       </select></label>

@@ -77,6 +77,10 @@ h1 { position: absolute; inset: 0 0 24%; display: grid; place-content: center; m
 .title-row h2 { margin: 0; }
 .arrows { display: flex; gap: 10px; }
 .arrows button { width: 52px; padding: 8px 0; font-size: 20px; }
+.groups { display: flex; flex-wrap: wrap; gap: 10px; max-width: 1240px; margin: 20px auto 0; padding: 0 20px; }
+.groups button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
+.groups button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 var(--edge); }
+.groups small { font-weight: 400; opacity: .8; }
 .picker {
   --card: clamp(158px, 19vw, 236px);
   position: relative; display: flex; overflow: auto hidden; padding: 44px calc(50% - var(--card) / 2) 52px;
