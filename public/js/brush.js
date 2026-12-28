@@ -1,6 +1,6 @@
 // Drawing helpers shared by the templates and the viral formats.
 
-import { cropOf } from './render.js';
+import { copyFor, cropOf } from './render.js';
 import { containBox } from './motion.js';
 
 export const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
@@ -17,18 +17,35 @@ export function cover(ctx, photo, x, y, w, h, size = 1) {
   const crop = cropOf(photo, h / w);
   const sw = crop.w / size, sh = crop.h / size;
   const sx = crop.x + (crop.w - sw) / 2, sy = crop.y + (crop.h - sh) / 2;
-  let source = photo.mips[0], k = 1;
-  for (const mip of photo.mips) {
-    const scale = mip.width / photo.w;
-    if (sw * scale >= w) { source = mip; k = scale; }
-  }
+  const { source, k } = copyFor(photo, sw, w);
   ctx.drawImage(source, sx * k, sy * k, sw * k, sh * k, x, y, w, h);
 }
 
-// The smallest copy, stretched: a soft background that works in every browser.
+// The smallest copy of a photo, cropped and smoothed. Smoothing is slow over a whole frame, so it is
+// done once, small, for each shape a photo is shown in. Stretching the result is cheap.
+const backdrops = new WeakMap();
+function backdropOf(photo, shape) {
+  let kept = backdrops.get(photo);
+  if (!kept) backdrops.set(photo, kept = new Map());
+  const key = `${shape.toFixed(3)} ${photo.shift}`;
+  let canvas = kept.get(key);
+  if (!canvas) {
+    if (kept.size > 5) kept.clear(); // the crop slider makes a new one at every step
+    const small = photo.mips.at(-1), crop = cropOf(photo, shape), k = small.width / photo.w;
+    canvas = document.createElement('canvas');
+    canvas.width = Math.round(shape > 1 ? 480 / shape : 480);
+    canvas.height = Math.round(shape > 1 ? 480 : 480 * shape);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(small, crop.x * k, crop.y * k, crop.w * k, crop.h * k, 0, 0, canvas.width, canvas.height);
+    kept.set(key, canvas);
+  }
+  return canvas;
+}
+
+// A soft background that works in every browser.
 export function soft(ctx, photo, x, y, w, h, shade) {
-  const small = photo.mips.at(-1), crop = cropOf(photo, h / w), k = small.width / photo.w;
-  ctx.drawImage(small, crop.x * k, crop.y * k, crop.w * k, crop.h * k, x, y, w, h);
+  ctx.drawImage(backdropOf(photo, h / w), x, y, w, h);
   ctx.fillStyle = shade;
   ctx.fillRect(x, y, w, h);
 }

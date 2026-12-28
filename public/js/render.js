@@ -12,6 +12,17 @@ export function cropOf(photo, shape) {
   return { x: (photo.w - w) * photo.shift, y: (photo.h - h) * photo.shift, w, h };
 }
 
+// The smallest copy that is still sharp when `width` of the photo fills `target` pixels, so small
+// tiles do not shimmer. `k` turns places in the photo into places in the copy.
+export function copyFor(photo, width, target) {
+  let source = photo.mips[0], k = source.width / photo.w;
+  for (const mip of photo.mips) {
+    const scale = mip.width / photo.w;
+    if (width * scale >= target) { source = mip; k = scale; }
+  }
+  return { source, k };
+}
+
 // Draw photo `index`, seen through `view`, into the box, with the previous photos nested in it.
 export function drawPhoto(ctx, photos, index, view, box, settings, depth = 0) {
   const { tile, shape } = settings, photo = photos[index], crop = cropOf(photo, shape);
@@ -19,12 +30,7 @@ export function drawPhoto(ctx, photos, index, view, box, settings, depth = 0) {
   const sx = crop.x + (view.cx - view.size / 2) * crop.w;
   const sy = crop.y + (view.cy - view.size / 2) * crop.h;
 
-  // Use the smallest copy that is still sharp, so small tiles do not shimmer.
-  let source = photo.mips[0], k = 1;
-  for (const mip of photo.mips) {
-    const scale = mip.width / photo.w;
-    if (sw * scale >= box.w) { source = mip; k = scale; }
-  }
+  const { source, k } = copyFor(photo, sw, box.w);
 
   ctx.save();
   ctx.beginPath();
@@ -48,7 +54,7 @@ export function drawPhoto(ctx, photos, index, view, box, settings, depth = 0) {
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = 'low'; // the copies are already smooth and close to the right size
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   if (!photos.length) return;

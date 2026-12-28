@@ -632,7 +632,7 @@ function loop(ctx, W, H, s, photos, settings) {
   // Each photo rushes towards the camera and the next is already behind it. The last leads
   // into the first, which is drawn just as the reel begins, so no one sees the join.
   const p = smooth((s.u - .55) / .45);
-  picture(ctx, photos[s.next], 0, 0, W, H, 1.12 - .12 * p, settings);
+  if (p > 0) picture(ctx, photos[s.next], 0, 0, W, H, 1.12 - .12 * p, settings);
   if (p < 1) {
     ctx.save();
     ctx.globalAlpha = 1 - p ** 1.5;

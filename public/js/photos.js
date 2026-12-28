@@ -4,7 +4,9 @@
 import { cropOf } from './render.js';
 import { sideFor } from './motion.js';
 
-const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+const isPhone = /iPhone|iPad|Android/i.test(globalThis.navigator?.userAgent ?? '');
+
+const ENLARGED = 1440; // the shorter side a small photo is brought up to
 
 function scaled(source, width, height) {
   const canvas = document.createElement('canvas');
@@ -22,6 +24,9 @@ export function makePhoto(source, width, height, settings, extra = {}, count = 1
   while (mips.at(-1).width > 160) mips.push(scaled(mips.at(-1), mips.at(-1).width / 2, mips.at(-1).height / 2));
   const photo = { mips, w: mips[0].width, h: mips[0].height, shift: .5, spot: null, ...extra };
   photo.spot ??= findEmptySpot(photo, settings);
+  // Enlarge a small photo once, smoothly, instead of on every frame.
+  const up = Math.min(ENLARGED / Math.min(photo.w, photo.h), sideFor(count, isPhone) / Math.max(photo.w, photo.h));
+  if (up > 1.2) mips.unshift(scaled(mips[0], photo.w * up, photo.h * up));
   return photo;
 }
 
@@ -34,6 +39,22 @@ export async function loadPhoto(blob, settings, extra = {}, count = 1) {
   } finally {
     bitmap.close();
   }
+}
+
+// Runs `load` on every item, a few at a time, and gives the results in order: null where one failed.
+// Browsers decode photos on other cores, but a full-size one takes much memory, so not all at once.
+export async function loadAll(items, load, onEach = () => {}) {
+  const results = Array(items.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try { results[i] = await load(items[i]); } catch { /* stays null */ }
+      onEach();
+    }
+  };
+  await Promise.all(Array.from({ length: isPhone ? 2 : 4 }, worker));
+  return results;
 }
 
 // Makes a loaded photo smaller when more photos have arrived since.
@@ -50,7 +71,8 @@ export function findEmptySpot(photo, { shape, tile }) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const mip = photo.mips[Math.min(2, photo.mips.length - 1)], k = mip.width / photo.w;
+  const own = photo.mips.filter(m => m.width <= photo.w); // without the enlarged copy
+  const mip = own[Math.min(2, own.length - 1)], k = mip.width / photo.w;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(mip, crop.x * k, crop.y * k, crop.w * k, crop.h * k, 0, 0, W, H);
 
