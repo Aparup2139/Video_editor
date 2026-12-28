@@ -2,7 +2,7 @@
 
 import { HOLD_START } from './motion.js';
 import { FIELDS, FORMATS, formatMoment } from './formats.js';
-import { introOf, lengthOf } from './timelines.js';
+import { introOf, lengthOf, startOf } from './timelines.js';
 
 // The credits with the visitor's name in place of "your name".
 export function signed(text, name) {
@@ -11,7 +11,7 @@ export function signed(text, name) {
 
 // The time in the reel that shows what `field` changes, or null if no one moment does.
 export function textMoment(field, count, settings) {
-  const { template, seconds, bpm } = settings, beat = 60 / bpm;
+  const { template, bpm } = settings, beat = 60 / bpm;
   const length = lengthOf(count, settings);
 
   if (template in FORMATS) return FIELDS.includes(field) ? formatMoment(field, count, settings) : null;
@@ -20,14 +20,14 @@ export function textMoment(field, count, settings) {
   if (field === 'signoff') return length - .5;
   if (field === 'caption') return beat * 6; // every print of the first page is down
   if (field === 'left' || field === 'right') {
-    if (template === 'polaroid') return Math.min(count - 1, 3) * seconds + .7;
+    if (template === 'polaroid') return startOf(Math.min(count - 1, 3), settings, count) + .95;
     if (template === 'beat') return beat * .7;
     return template === 'magazine' ? .3 : HOLD_START / 2;
   }
   if (template === 'remember') {
     const intro = introOf(settings);
     if (field === 'title' || field === 'year') return intro * .65;
-    if (field === 'ending') return length - 2 - beat + .3; // the last shot, before the 2 second tail
+    if (field === 'ending') return length - 1.5; // the last shot, in its 2 second tail
     if (field === 'credits') return intro + (length - 2 - intro) * .25;
   }
   if (template === 'goodbye' && (field === 'farewell' || field === 'year')) return 12.8 * beat;

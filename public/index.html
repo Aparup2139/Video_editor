@@ -43,7 +43,12 @@
     <h2 data-stretch>Pick a template</h2>
     <div class="arrows"><button id="prevLook" aria-label="Previous template">←</button><button id="nextLook" aria-label="Next template">→</button></div>
   </div>
+  <div class="find">
+    <label for="find">Search templates</label>
+    <input type="search" id="find" placeholder="Try “friends”, “recap” or “funny”" autocomplete="off">
+  </div>
   <div id="groups" class="groups" role="group" aria-label="Kinds of template"></div>
+  <p id="found" class="found" role="status"></p>
   <div id="picker" class="picker"></div>
     <select id="template" hidden>
       <option value="goodbye" data-note="Prints, blur and film">Goodbye</option>
@@ -88,6 +93,7 @@
     <h2 data-stretch>Photos</h2>
     <p id="count"></p>
     <p id="tip"></p>
+    <button id="suggest" hidden></button>
     <div id="strip"></div>
     <div class="row">
       <button class="primary" id="add">Add photos</button>
@@ -98,11 +104,30 @@
     <input id="file" type="file" accept="image/*" multiple hidden>
   </section>
 
+  <section class="panel" id="photoPanel">
+    <h2 id="photoTitle">Photo 1</h2>
+    <p id="cropHelp">Drag the bright part to choose what fills the screen.</p>
+    <canvas id="crop" tabindex="0" aria-label="Crop of the selected photo. Drag, or use the arrow keys, to move it."></canvas>
+    <p id="wholeNote">Photos show whole in this template now, so you may not see the crop. <button id="fillScreen">Fill the screen</button></p>
+    <div class="grid">
+      <label><span>Zoom in: <output id="zoomOut"></output></span><input type="range" id="photoZoom" min="1" max="3" step="0.01"></label>
+      <label><span>Time on screen</span><select id="hold">
+        <option value="0.5">Half as long</option>
+        <option value="1">Normal</option>
+        <option value="1.5">1.5 times as long</option>
+        <option value="2">Twice as long</option>
+        <option value="3">3 times as long</option>
+        <option value="4">4 times as long</option>
+      </select></label>
+    </div>
+    <p id="holdNote"></p>
+    <div class="row"><button id="resetPhoto">Reset this photo</button></div>
+  </section>
+
   <section class="panel" data-for="zoom">
     <h2 id="editorTitle">Where the small photo appears</h2>
     <p id="editorHelp"></p>
     <canvas id="editor" tabindex="0" aria-label="Selected photo. Tap, or use the arrow keys, to move the small photo."></canvas>
-    <label id="shiftBox">Move the crop<input id="shift" type="range" min="0" max="1" step="0.01"></label>
     <div class="row"><button id="auto">Find an empty spot</button></div>
   </section>
 
@@ -159,6 +184,12 @@
     </div>
 
     <div class="fields" data-panel="look" hidden>
+      <label>Font<select id="styleFont"><option value="">As designed</option></select></label>
+      <div class="colours" id="styleText" role="group" aria-label="Text colour"><b>Text colour</b></div>
+      <div class="colours" id="styleHighlight" role="group" aria-label="Highlight colour"><b>Highlight colour, for boxes and big numbers</b></div>
+      <label id="moveBox"><span>Text position: <output id="moveOut"></output></span><input type="range" id="styleMove" min="-0.3" max="0.3" step="0.01"></label>
+      <p>These change this template only.</p>
+      <div><button id="resetStyle">Back to the original style</button></div>
       <p data-for="zoom">Default look: 4:3 photo on black.</p>
       <label data-for="zoom"><span>Small photo size: <output id="tileOut"></output></span><input type="range" id="tile" min="0.06" max="0.2" step="0.005"></label>
       <label data-for="zoom collage">Video shape<select id="shape">
@@ -176,7 +207,7 @@
       </select></label>
     </div>
 
-    <div class="row"><button id="reset">Reset all text and timing</button></div>
+    <div class="row"><button id="reset">Reset all text, timing and style</button></div>
   </section>
 
   <details class="panel">

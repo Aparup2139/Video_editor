@@ -83,21 +83,36 @@ export function ease(u) {
     + (3 * s2 - 2 * s3) * Y[i + 1] + (s3 - s2) * h * SLOPES[i + 1];
 }
 
-export const duration = (count, seconds) => HOLD_START + Math.max(0, count - 1) * seconds + HOLD_END;
+// When each photo of `Zoom out` begins to arrive, and last the moment the final one is done.
+// `holds` says how much longer than usual a photo stays: 2 is twice as long.
+export function zoomStarts(count, { seconds, holds }) {
+  const starts = [0], first = HOLD_START * (holds?.[0] ?? 1);
+  let steps = 0;
+  for (let i = 1; i <= Math.max(1, count); i++) {
+    starts.push(first + steps * seconds);
+    steps += holds?.[i] ?? 1;
+  }
+  return starts;
+}
+
+export const duration = (count, seconds, holds) => zoomStarts(count, { seconds, holds }).at(-1) + HOLD_END;
 
 // Keep a tile fully inside the photo it lands in.
 export const clampSpot = ([x, y], tile) => [clamp(x, tile / 2, 1 - tile / 2), clamp(y, tile / 2, 1 - tile / 2)];
 
 // Which photo is on screen at `time`, and which part of it the camera sees.
 // cx, cy and size are shares of the photo's frame: size 1 is the whole photo.
-export function cameraAt(time, spots, { seconds, tile }) {
-  if (time < HOLD_START || spots.length < 2) {
+export function cameraAt(time, spots, settings) {
+  const { seconds, tile, holds } = settings, starts = zoomStarts(spots.length, settings);
+  if (time < starts[1] || spots.length < 2) {
     const left = 1 - clamp(time / HOLD_START, 0, 1);
     return { index: 0, cx: .5, cy: .5, size: 1 - .06 * left * left };
   }
-  const k = (time - HOLD_START) / seconds;
-  const index = Math.min(spots.length - 1, Math.floor(k) + 1);
-  const size = Math.exp(Math.log(tile) * (1 - ease(k - (index - 1))));
+  let index = spots.length - 1;
+  while (index > 1 && starts[index] > time) index--;
+  // A photo that stays longer zooms out at the usual speed, then rests.
+  const k = (time - starts[index]) / (seconds * Math.min(1, holds?.[index] ?? 1));
+  const size = Math.exp(Math.log(tile) * (1 - ease(k)));
   // Start centred on the tile, drift to the middle, and never look past the photo's edge.
   // (Rounding can put size a hair under tile, and a negative base would give NaN.)
   const drift = Math.pow(Math.max(0, size - tile) / (1 - tile), 1.9);

@@ -3,6 +3,7 @@
 import { containBox } from './motion.js';
 import { FONT, clampUnit, cover, grade, grain, picture, random, shadow, soft, write } from './brush.js';
 import { shotAt } from './formats.js';
+import { boxed, face, inked, lit, moved, put, readable } from './style.js';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const HAND = '"Segoe Print", "Bradley Hand", "Segoe Script", cursive';
@@ -35,14 +36,18 @@ function wrap(ctx, text, max) {
 
 // Wrapped text around `y`, made smaller until it fits. `look` is plain, label (a box behind each
 // line) or outline. Returns the size and height it came out at.
-function say(ctx, text, x, y, size, max, { rows = 3, weight = 700, color = '#fff', back = '#fff', font = FONT, align = 'center', from = 'middle', look = 'plain', italic = false, leading = 1.22 } = {}) {
+function say(ctx, text, x, y, size, max, { rows = 3, weight = 700, color = '#fff', back = '#fff', font = FONT, align = 'center', from = 'middle', look = 'plain', italic = false, leading = 1.22, role = 'text' } = {}) {
   if (!text) return { size, height: 0, lines: [] };
+  if (look === 'label') {
+    if (role !== 'fixed') [color, back] = boxed(color, back);
+    role = 'fixed';
+  }
   ctx.save();
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   let lines;
   for (let i = 0; i < 24; i++) {
-    ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${font}`;
+    ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${face(font)}`;
     lines = wrap(ctx, text, max);
     if (lines.length <= rows && lines.every(line => ctx.measureText(line).width <= max)) break;
     size *= .93;
@@ -59,16 +64,7 @@ function say(ctx, text, x, y, size, max, { rows = 3, weight = 700, color = '#fff
     });
     ctx.shadowColor = 'transparent';
   }
-  lines.forEach((line, i) => {
-    if (look === 'outline') {
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = size * .2;
-      ctx.strokeStyle = '#000';
-      ctx.strokeText(line, x, top + i * gap);
-    }
-    ctx.fillStyle = color;
-    ctx.fillText(line, x, top + i * gap);
-  });
+  lines.forEach((line, i) => put(ctx, line, x, top + i * gap, size, { color, role, outline: look === 'outline' }));
   ctx.restore();
   return { size, height, lines };
 }
@@ -77,25 +73,21 @@ function say(ctx, text, x, y, size, max, { rows = 3, weight = 700, color = '#fff
 const tag = (ctx, W, text, y, options = {}) => say(ctx, text, W / 2, y, W * .056, W * .8, { look: 'label', color: INK, weight: 600, ...options });
 
 // Words that light up one after another as they are said.
-function karaoke(ctx, W, text, y, u, { size = W * .078, lit = YELLOW } = {}) {
+function karaoke(ctx, W, text, y, u, { size = W * .078 } = {}) {
   const words = text.split(/\s+/).filter(Boolean), now = Math.min(words.length - 1, Math.floor(u * 1.25 * words.length));
   // A few words at a time.
   const group = Math.floor(now / 3) * 3, shown = words.slice(group, group + 3);
   ctx.save();
-  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.font = `700 ${size}px ${face(FONT)}`;
   const space = size * .28;
   let wide = shown.reduce((sum, word) => sum + ctx.measureText(word).width, space * (shown.length - 1));
-  if (wide > W * .88) { size *= W * .88 / wide; wide = W * .88; ctx.font = `700 ${size}px ${FONT}`; }
+  if (wide > W * .88) { size *= W * .88 / wide; wide = W * .88; ctx.font = `700 ${size}px ${face(FONT)}`; }
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = size * .22;
-  ctx.strokeStyle = '#000';
   let x = (W - wide) / 2;
   shown.forEach((word, i) => {
-    ctx.strokeText(word, x, y);
-    ctx.fillStyle = group + i === now ? lit : '#fff';
-    ctx.fillText(word, x, y);
+    const spoken = group + i === now;
+    put(ctx, word, x, y, size, { color: spoken ? YELLOW : '#fff', role: spoken ? 'highlight' : 'text', outline: true });
     x += ctx.measureText(word).width + space;
   });
   ctx.restore();
@@ -215,8 +207,8 @@ function pov(ctx, W, H, s, photos, settings) {
   // Creeps in, then snaps closer for the reaction.
   const snap = s.u > .62 ? .22 * out((s.u - .62) / .06) : 0;
   picture(ctx, photos[s.photo], 0, 0, W, H, 1.03 + s.u * .08 + snap, settings);
-  tag(ctx, W, s.words.head, H * .19);
-  if (s.text) say(ctx, s.text, W / 2, H * .77, W * .052, W * .8, { look: 'outline', weight: 600, rows: 2 });
+  tag(ctx, W, s.words.head, moved(H * .19, H));
+  if (s.text) say(ctx, s.text, W / 2, moved(H * .77, H), W * .052, W * .8, { look: 'outline', weight: 600, rows: 2 });
 }
 
 function skit(ctx, W, H, s, photos, settings) {
@@ -224,12 +216,12 @@ function skit(ctx, W, H, s, photos, settings) {
   const side = Math.max(0, people.indexOf(s.who)) % 2, color = side ? '#7c3aed' : '#0a6dce';
   picture(ctx, photos[s.photo], 0, 0, W, H, 1.04 + kick(s.since) + s.u * .03, settings);
   shade(ctx, W, H, .35, .55);
-  tag(ctx, W, s.words.head, H * .16, { rows: 2 });
+  tag(ctx, W, s.words.head, moved(H * .16, H), { rows: 2 });
   if (!s.text) return;
   // A speech bubble that swaps sides with the speaker.
   const size = W * .056, max = W * .62;
   const middle = side ? W * .56 : W * .44;
-  at(ctx, middle, H * .75, spring(s.since / .28), 0, () => {
+  at(ctx, middle, moved(H * .75, H, .2, .84), spring(s.since / .28), 0, () => {
     ctx.save();
     ctx.globalAlpha = 0;
     const { height } = say(ctx, s.text, 0, 0, size, max, { weight: 600, rows: 4 });
@@ -243,7 +235,7 @@ function skit(ctx, W, H, s, photos, settings) {
     ctx.lineTo(x + W * .035, tall / 2 - 1);
     ctx.fill();
     say(ctx, s.text, 0, 0, size, max, { weight: 600, rows: 4, color: INK });
-    if (s.who) say(ctx, s.who, side ? wide / 2 - W * .12 : -wide / 2 + W * .12, -tall / 2, W * .042, W * .4, { look: 'label', back: color, rows: 1 });
+    if (s.who) say(ctx, s.who, side ? wide / 2 - W * .12 : -wide / 2 + W * .12, -tall / 2, W * .042, W * .4, { look: 'label', back: color, rows: 1, role: 'fixed' });
   });
 }
 
@@ -263,7 +255,7 @@ function headline(ctx, W, H, s, photos, settings) {
       write(ctx, 'The Daily Reel', 0, y + h * .065, W * .09, w * .9, { weight: 700, color: INK });
       ctx.fillStyle = INK;
       ctx.fillRect(x + w * .05, y + h * .112, w * .9, h * .004);
-      say(ctx, 'SPECIAL EDITION   ·   PRICE: ONE SHARE', 0, y + h * .135, W * .024, w * .9, { weight: 600, color: INK, rows: 1, font: SERIF });
+      say(ctx, 'SPECIAL EDITION   ·   PRICE: ONE SHARE', 0, y + h * .135, W * .024, w * .9, { role: 'fixed', weight: 600, color: INK, rows: 1, font: SERIF });
       ctx.fillRect(x + w * .05, y + h * .157, w * .9, h * .002);
       say(ctx, s.text.toUpperCase(), 0, y + h * .285, W * .078, w * .88, { color: INK, rows: 4, font: SERIF, leading: 1.08 });
       ctx.save();
@@ -281,17 +273,17 @@ function headline(ctx, W, H, s, photos, settings) {
   picture(ctx, photo, 0, 0, W, H, 1.02 + kick(s.since) + s.u * .05, settings);
   shade(ctx, W, H, .3, .5);
   // The lower third of a news programme.
-  const slide = (1 - out(s.since / .35)) * -W, y = H * .7;
+  const slide = (1 - out(s.since / .35)) * -W, y = moved(H * .7, H, .24, .76), band = lit(RED);
   const blink = Math.floor(s.time * 2) % 2;
   box(ctx, W * .06, H * .13, W * .2, W * .085, W * .015, RED);
   ctx.fillStyle = blink ? '#fff' : 'rgba(255,255,255,.35)';
   ctx.beginPath();
   ctx.arc(W * .1, H * .13 + W * .0425, W * .013, 0, 7);
   ctx.fill();
-  write(ctx, 'LIVE', W * .18, H * .13 + W * .045, W * .046, W * .12, { weight: 700 });
-  ctx.fillStyle = RED;
+  write(ctx, 'LIVE', W * .18, H * .13 + W * .045, W * .046, W * .12, { weight: 700, role: 'fixed' });
+  ctx.fillStyle = band;
   ctx.fillRect(slide, y, W * .5, W * .085);
-  write(ctx, (s.who || 'Breaking news').toUpperCase(), slide + W * .06, y + W * .044, W * .042, W * .4, { weight: 700, align: 'left' });
+  write(ctx, (s.who || 'Breaking news').toUpperCase(), slide + W * .06, y + W * .044, W * .042, W * .4, { weight: 700, align: 'left', role: 'fixed', color: band === RED ? '#fff' : readable(band) });
   ctx.fillStyle = '#fff';
   ctx.fillRect(slide, y + W * .085, W, W * .2);
   say(ctx, s.text, slide + W * .06, y + W * .187, W * .06, W * .88, { color: INK, align: 'left', rows: 2 });
@@ -302,7 +294,7 @@ function headline(ctx, W, H, s, photos, settings) {
   ctx.beginPath();
   ctx.rect(slide, y + W * .285, W, W * .066);
   ctx.clip();
-  ctx.font = `600 ${W * .034}px ${FONT}`;
+  ctx.font = `600 ${W * .034}px ${face(FONT)}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = YELLOW;
@@ -327,8 +319,8 @@ function series(ctx, W, H, s, photos) {
   // The number rolls over like a counter.
   const roll = 1 - out(s.since / .3), mid = H * .16, size = W * .2;
   write(ctx, 'DAY', W * .08, mid, size, W * .5, { weight: 700, align: 'left', color: '#fff' });
-  write(ctx, String(day), W * .92, mid + roll * H * .12, size, W * .36, { weight: 700, align: 'right', color: YELLOW });
-  if (roll && s.index) write(ctx, String(day - 1), W * .92, mid - (1 - roll) * H * .12, size, W * .36, { weight: 700, align: 'right', color: YELLOW });
+  write(ctx, String(day), W * .92, mid + roll * H * .12, size, W * .36, { weight: 700, align: 'right', color: YELLOW, role: 'highlight' });
+  if (roll && s.index) write(ctx, String(day - 1), W * .92, mid - (1 - roll) * H * .12, size, W * .36, { weight: 700, align: 'right', color: YELLOW, role: 'highlight' });
   ctx.restore();
   say(ctx, `of ${s.words.head}`, W * .08, H * .245, W * .046, W * .84, { weight: 400, align: 'left', rows: 2 });
   tag(ctx, W, s.text, y + h, { rows: 2 });
@@ -336,7 +328,7 @@ function series(ctx, W, H, s, photos) {
 
 function beforeafter(ctx, W, H, s, photos, settings) {
   const photo = photos[s.photo];
-  const chip = (text, color, y = H * .19) => say(ctx, text.toUpperCase(), W / 2, y, W * .07, W * .8, { look: 'label', back: color, rows: 1 });
+  const chip = (text, color, y = moved(H * .19, H)) => say(ctx, text.toUpperCase(), W / 2, y, W * .07, W * .8, { look: 'label', back: color, rows: 1 });
   const dull = photo => {
     picture(ctx, photo, 0, 0, W, H, 1.04, settings);
     drain(ctx, 0, 0, W, H, .92);
@@ -345,17 +337,17 @@ function beforeafter(ctx, W, H, s, photos, settings) {
   if (s.before) {
     dull(photo);
     chip('Before', '#4b5563');
-    say(ctx, s.text, W / 2, H * .75, W * .074, W * .84, { look: 'outline', rows: 3 });
+    say(ctx, s.text, W / 2, moved(H * .75, H), W * .074, W * .84, { look: 'outline', rows: 3 });
     return;
   }
   if (!s.closing) {
     picture(ctx, photo, 0, 0, W, H, 1.04 + kick(s.since, .16), settings);
     // Colour comes back a step at a time.
     drain(ctx, 0, 0, W, H, .8 * (1 - s.index / s.shots.length));
-    if (s.text) say(ctx, s.text, W / 2, H * .77, W * .085, W * .84, { look: 'outline', rows: 1 });
+    if (s.text) say(ctx, s.text, W / 2, moved(H * .77, H), W * .085, W * .84, { look: 'outline', rows: 1 });
     // How far along the change is.
     box(ctx, W * .2, H * .17, W * .6, W * .02, W * .01, 'rgba(255,255,255,.35)');
-    box(ctx, W * .2, H * .17, W * .6 * (s.index - 1 + s.u) / Math.max(1, s.shots.length - 2), W * .02, W * .01, YELLOW);
+    box(ctx, W * .2, H * .17, W * .6 * (s.index - 1 + s.u) / Math.max(1, s.shots.length - 2), W * .02, W * .01, lit(YELLOW));
     return;
   }
   const wipe = smooth((s.since - .1) / .8), edge = W * wipe;
@@ -372,9 +364,9 @@ function beforeafter(ctx, W, H, s, photos, settings) {
     ctx.beginPath();
     ctx.arc(edge, H / 2, W * .055, 0, 7);
     ctx.fill();
-    write(ctx, '‹ ›', edge, H / 2, W * .06, W, { weight: 700, color: INK });
+    write(ctx, '‹ ›', edge, H / 2, W * .06, W, { weight: 700, color: INK, role: 'fixed' });
   }
-  if (wipe >= 1) at(ctx, W / 2, H * .19, spring((s.since - .9) / .3), 0, () => {
+  if (wipe >= 1) at(ctx, W / 2, moved(H * .19, H), spring((s.since - .9) / .3), 0, () => {
     ctx.translate(-W / 2, 0);
     if (s.text) chip(s.text, GREEN, 0);
   });
@@ -392,11 +384,12 @@ function lesson(ctx, W, H, s, photos) {
     ctx.save();
     ctx.globalAlpha = p;
     const now = i === s.shown - 1 && !s.closing;
-    ctx.fillStyle = now ? '#f0532d' : INK;
+    const dot = now ? lit('#f0532d') : INK;
+    ctx.fillStyle = dot;
     ctx.beginPath();
     ctx.arc(x + W * .05, y, W * .046, 0, 7);
     ctx.fill();
-    write(ctx, String(i + 1), x + W * .05, y + W * .002, W * .05, W * .08, { weight: 700 });
+    write(ctx, String(i + 1), x + W * .05, y + W * .002, W * .05, W * .08, { weight: 700, role: 'fixed', color: dot === '#f0532d' ? '#fff' : readable(dot) });
     say(ctx, line, x + W * .13, y, W * .052, W * .73, { color: INK, align: 'left', rows: 2, weight: 600, leading: 1.15 });
     ctx.restore();
   });
@@ -418,7 +411,7 @@ function versus(ctx, W, H, s, photos) {
     ctx.translate(enter, 0);
     cover(ctx, photos[index], 0, y, W, h, 1.03 + s.u * .05);
     if (decided && !won) { drain(ctx, 0, y, W, h, turn); ctx.fillStyle = `rgba(0,0,0,${.45 * turn})`; ctx.fillRect(0, y, W, h); }
-    if (s.sides[side]) say(ctx, s.sides[side], W / 2, side ? y + h - H * .16 : y + H * .17, W * .062, W * .82, { look: 'label', back: decided && won ? GREEN : '#fff', color: decided && won ? '#fff' : INK, rows: 2 });
+    if (s.sides[side]) say(ctx, s.sides[side], W / 2, side ? y + h - H * .16 : y + H * .17, W * .062, W * .82, { look: 'label', back: decided && won ? GREEN : '#fff', color: decided && won ? '#fff' : INK, rows: 2, role: decided && won ? 'fixed' : 'text' });
     ctx.restore();
     if (decided && won) mark(ctx, W * .87, y + h / 2, W * .075 * spring((s.since - s.length * .55) / .3), true);
   });
@@ -432,7 +425,7 @@ function versus(ctx, W, H, s, photos) {
     ctx.arc(0, 0, W * .1, 0, 7);
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    write(ctx, 'VS', 0, W * .004, W * .09, W * .16, { weight: 700, color: YELLOW });
+    write(ctx, 'VS', 0, W * .004, W * .09, W * .16, { weight: 700, color: YELLOW, role: 'highlight' });
   });
   if (s.words.head) say(ctx, s.words.head, W / 2, H * .09, W * .05, W * .86, { look: 'label', back: INK, color: YELLOW, rows: 1 });
 }
@@ -452,7 +445,7 @@ function stat(ctx, W, H, s, photos) {
   ctx.save();
   ctx.translate(W * .07, H * .29);
   ctx.scale(1 + kick(s.since - 1.1 > 0 ? s.since - 1.1 : 1, .08), 1);
-  write(ctx, shown, 0, 0, W * .4, W * .86, { weight: 700, align: 'left', color: YELLOW });
+  write(ctx, shown, 0, 0, W * .4, W * .86, { weight: 700, align: 'left', color: YELLOW, role: 'highlight' });
   ctx.restore();
   say(ctx, s.text, W * .07, H * .43, W * .085, W * .86, { align: 'left', rows: 2 });
 }
@@ -463,7 +456,7 @@ function cliffhanger(ctx, W, H, s, photos, settings) {
   if (s.closing) {
     picture(ctx, photo, 0, 0, W, H, 1.02 + kick(s.since, .2) + s.u * .05, settings);
     flash(ctx, W, H, s.since);
-    if (s.text) say(ctx, s.text, W / 2, H * .77, W * .1, W * .84, { look: 'outline', rows: 2 });
+    if (s.text) say(ctx, s.text, W / 2, moved(H * .77, H), W * .1, W * .84, { look: 'outline', rows: 2 });
     return;
   }
   // The smallest copy of the photo is already a blur; the sharp one fades up through it.
@@ -476,7 +469,7 @@ function cliffhanger(ctx, W, H, s, photos, settings) {
   cover(ctx, photo, -W / 2, -H / 2, W, H);
   ctx.restore();
   fill(ctx, W, H, 'rgba(0,0,0,.42)');
-  at(ctx, W / 2, H * .46, .94 + .06 * out(s.since / .3), 0, () => {
+  at(ctx, W / 2, moved(H * .46, H, .2, .8), .94 + .06 * out(s.since / .3), 0, () => {
     ctx.globalAlpha = out(s.since / .25);
     say(ctx, s.text, 0, 0, W * .1, W * .8, { rows: 4, leading: 1.15 });
   });
@@ -485,13 +478,13 @@ function cliffhanger(ctx, W, H, s, photos, settings) {
 function price(ctx, W, H, s, photos, settings) {
   picture(ctx, photos[s.photo], 0, 0, W, H, 1.02 + kick(s.since) + s.u * .05, settings);
   shade(ctx, W, H, .4, .5);
-  if (s.closing) return void tag(ctx, W, s.text, H * .75, { rows: 2 });
-  tag(ctx, W, s.words.head, H * .15, { rows: 1 });
-  say(ctx, s.text, W / 2, H * .23, W * .06, W * .84, { look: 'outline', rows: 2 });
+  if (s.closing) return void tag(ctx, W, s.text, moved(H * .75, H), { rows: 2 });
+  tag(ctx, W, s.words.head, moved(H * .15, H), { rows: 1 });
+  say(ctx, s.text, W / 2, moved(H * .15, H) + H * .08, W * .06, W * .84, { look: 'outline', rows: 2 });
   // The digits spin like a fruit machine and stop one by one.
   const letters = [...(s.price || '?')], stopAt = s.length * .6, wide = Math.min(W * .15, W * .72 / letters.length), tall = wide * 1.35;
   const done = s.since >= stopAt, swing = Math.sin(s.since * 3) * .025;
-  at(ctx, W / 2, H * .74, done ? 1 + kick(s.since - stopAt, .18) : out(s.since / .3), swing, () => {
+  at(ctx, W / 2, moved(H * .74, H, .4, .86), done ? 1 + kick(s.since - stopAt, .18) : out(s.since / .3), swing, () => {
     const w = wide * letters.length + W * .16;
     shadow(ctx, W * .05);
     box(ctx, -w / 2, -tall * .72, w, tall * 1.44, W * .04, done ? GREEN : '#fff');
@@ -506,10 +499,10 @@ function price(ctx, W, H, s, photos, settings) {
       ctx.beginPath();
       ctx.rect(x - wide / 2, -tall / 2, wide, tall);
       ctx.clip();
-      if (s.since >= stop || !/\d/.test(letter)) write(ctx, letter, x, 0, wide * 1.25, wide, { weight: 700, color: done ? '#fff' : INK });
+      if (s.since >= stop || !/\d/.test(letter)) write(ctx, letter, x, 0, wide * 1.25, wide, { weight: 700, role: 'fixed', color: done ? '#fff' : INK });
       else {
         const spin = s.since * 16 + i * 3.7, turn = Math.floor(spin), slide = (spin % 1) * tall;
-        for (const k of [0, 1]) write(ctx, String(Math.floor(random(turn - k + i * 31) * 10)), x, slide - k * tall, wide * 1.25, wide, { weight: 700, color: INK });
+        for (const k of [0, 1]) write(ctx, String(Math.floor(random(turn - k + i * 31) * 10)), x, slide - k * tall, wide * 1.25, wide, { weight: 700, role: 'fixed', color: INK });
       }
       ctx.restore();
     });
@@ -521,14 +514,14 @@ function waitfor(ctx, W, H, s, photos, settings) {
   if (!s.waiting) {
     picture(ctx, photo, 0, 0, W, H, 1.02 + kick(s.since, .2) + s.u * .05, settings);
     if (s.first) flash(ctx, W, H, s.since, .9);
-    if (s.text) say(ctx, s.text, W / 2, H * .77, W * .09, W * .84, { look: 'outline', rows: 2 });
+    if (s.text) say(ctx, s.text, W / 2, moved(H * .77, H), W * .09, W * .84, { look: 'outline', rows: 2 });
     return;
   }
   // One slow push, with a shake that builds.
   const shake = smooth((s.u - .5) * 2) * W * .008, t = s.time * 31;
   shaken(ctx, W, H, photo, Math.sin(t) * shake, Math.cos(t * 1.3) * shake, 1.05 + s.u * s.u * .3, settings);
-  tag(ctx, W, s.text, H * .19, { rows: 2 });
-  const x = W / 2, y = H * .76, r = W * .1, left = Math.max(1, Math.ceil(3 * (1 - s.u))), tick = (3 * s.u) % 1;
+  tag(ctx, W, s.text, moved(H * .19, H), { rows: 2 });
+  const x = W / 2, y = moved(H * .76, H, .35, .86), r = W * .1, left = Math.max(1, Math.ceil(3 * (1 - s.u))), tick = (3 * s.u) % 1;
   ctx.save();
   shadow(ctx, W * .02);
   ctx.lineWidth = W * .02;
@@ -537,7 +530,7 @@ function waitfor(ctx, W, H, s, photos, settings) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, 7);
   ctx.stroke();
-  ctx.strokeStyle = YELLOW;
+  ctx.strokeStyle = lit(YELLOW);
   ctx.beginPath();
   ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.u);
   ctx.stroke();
@@ -553,17 +546,16 @@ function list(ctx, W, H, s, photos) {
   cover(ctx, photo, -W * .06, 0, W * 1.12, H, 1.05 + kick(s.since));
   ctx.restore();
   fill(ctx, W, H, 'rgba(0,0,0,.34)');
-  if (!s.number) return void at(ctx, W / 2, H * .44, .9 + .1 * out(s.since / .4), 0, () => {
+  if (!s.number) return void at(ctx, W / 2, moved(H * .44, H, .2, .8), .9 + .1 * out(s.since / .4), 0, () => {
     say(ctx, s.text || s.words.head, 0, 0, W * .125, W * .84, { rows: 4, leading: 1.08, font: WIDE, weight: 800 });
   });
-  at(ctx, W / 2, H * .31, spring(s.since / .3), 0, () => {
-    ctx.font = `800 ${W * .5}px ${WIDE}`;
+  at(ctx, W / 2, moved(H * .31, H, .25, .56), spring(s.since / .3), 0, () => {
+    ctx.font = `800 ${W * .5}px ${face(WIDE)}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = YELLOW;
-    ctx.fillText(String(s.number), 0, 0);
+    put(ctx, String(s.number), 0, 0, W * .5, { color: YELLOW, role: 'highlight' });
   });
-  karaoke(ctx, W, s.text, H * .6, s.u);
+  karaoke(ctx, W, s.text, moved(H * .6, H, .54, .85), s.u);
   // One bar for each thing on the list, filling as it plays.
   const items = s.shots.filter(shot => shot.number).length, w = W * .84 / items;
   for (let i = 0; i < items; i++) {
@@ -588,13 +580,13 @@ function splitscreen(ctx, W, H, s, photos) {
     if (!side) drain(ctx, 0, 0, half, H, .7);
     ctx.fillStyle = side ? 'rgba(23,163,74,.22)' : 'rgba(229,38,43,.24)';
     ctx.fillRect(side * half, 0, half, H);
-    if (s.sides[side]) say(ctx, s.sides[side], half * (side + .5), H * .72, W * .058, half * .82, { look: 'outline', rows: 4 });
+    if (s.sides[side]) say(ctx, s.sides[side], half * (side + .5), moved(H * .72, H, .4, .84), W * .058, half * .82, { look: 'outline', rows: 4 });
     ctx.restore();
     mark(ctx, half * (side + .5), H * .3, W * .1 * spring((s.since - start - .3) / .3), Boolean(side));
   });
   ctx.fillStyle = '#fff';
   ctx.fillRect(half - W * .005, 0, W * .01, H);
-  tag(ctx, W, s.words.head, H * .15, { rows: 1 });
+  tag(ctx, W, s.words.head, moved(H * .15, H, .08, .2), { rows: 1 });
 }
 
 function silent(ctx, W, H, s, photos) {
@@ -619,11 +611,10 @@ function silent(ctx, W, H, s, photos) {
   const ends = s.index === s.shots.length - 1;
   ctx.globalAlpha = Math.min(smooth((s.since - .3) / .5), ends ? 1 : smooth((s.length - s.since) / .3));
   if (s.clock) {
-    ctx.fillStyle = '#fff';
-    ctx.font = `400 ${W * .044}px ${MONO}`;
+    ctx.font = `400 ${W * .044}px ${face(MONO)}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(s.clock, W * .07, H * .836);
+    put(ctx, s.clock, W * .07, H * .836, W * .044);
   }
   say(ctx, s.text, W * .07, H * .87, W * .046, W * .86, { font: SERIF, weight: 400, italic: true, align: 'left', rows: 1, color: '#cfcac0' });
 }
@@ -644,7 +635,7 @@ function loop(ctx, W, H, s, photos, settings) {
     ctx.restore();
   }
   shadow(ctx, W * .02, 'rgba(0,0,0,.7)');
-  say(ctx, s.text, W / 2, H * .19, W * .1, W * .84, { rows: 2, font: WIDE, weight: 800 });
+  say(ctx, s.text, W / 2, moved(H * .19, H, .08, .7), W * .1, W * .84, { rows: 2, font: WIDE, weight: 800 });
   ctx.shadowColor = 'transparent';
   // A ring that turns once for the whole reel.
   const turn = s.time / s.total * Math.PI * 2 - Math.PI / 2;
@@ -685,7 +676,7 @@ function greenscreen(ctx, W, H, s, photos) {
     ctx.bezierCurveTo(x + bar * .5 - r * 3, row - r * .6, x + bar * .5 - r * 1.1, row - r * 2.3, x + bar * .5, row - r * .6);
     ctx.bezierCurveTo(x + bar * .5 + r * 1.1, row - r * 2.3, x + bar * .5 + r * 3, row - r * .6, x + bar * .5, row + r * 1.3);
     ctx.fill();
-    write(ctx, `${(1204 + Math.floor(s.time * 37)).toLocaleString('en')} likes`, x + bar, row, W * .038, w * .6, { weight: 600, align: 'left', color: INK });
+    write(ctx, `${(1204 + Math.floor(s.time * 37)).toLocaleString('en')} likes`, x + bar, row, W * .038, w * .6, { role: 'fixed', weight: 600, align: 'left', color: INK });
   });
   // You, leaning in from the corner and nodding along.
   const r = W * .24, cx = W * .28, cy = H * .8 + Math.sin(s.time * 5) * W * .006, big = 1 + kick(s.since, .12);
@@ -712,12 +703,12 @@ function interview(ctx, W, H, s, photos, settings) {
   shade(ctx, W, H, .35, .55);
   if (s.question) {
     fill(ctx, W, H, `rgba(0,0,0,${.35 * out(s.since / .2)})`);
-    at(ctx, W / 2, H * .42, spring(s.since / .3), -.025, () => {
+    at(ctx, W / 2, moved(H * .42, H, .2, .8), spring(s.since / .3), -.025, () => {
       say(ctx, s.text, 0, 0, W * .088, W * .8, { look: 'label', back: YELLOW, color: INK, rows: 4 });
     });
   } else {
-    if (s.line) say(ctx, s.words.head, W / 2, H * .15, W * .046, W * .82, { look: 'label', back: YELLOW, color: INK, rows: 2 });
-    karaoke(ctx, W, s.text, H * .69, s.u);
+    if (s.line) say(ctx, s.words.head, W / 2, moved(H * .15, H), W * .046, W * .82, { look: 'label', back: YELLOW, color: INK, rows: 2 });
+    karaoke(ctx, W, s.text, moved(H * .69, H, .3, .85), s.u);
   }
   // The microphone, pushed in from below.
   const up = s.question ? 1 - out(s.since / .3) * .9 : s.index ? out(s.since / .3) : 1;
@@ -726,7 +717,7 @@ function interview(ctx, W, H, s, photos, settings) {
     box(ctx, -W * .035, 0, W * .07, H * .3, W * .02, '#1b1d24');
     box(ctx, -W * .075, -W * .02, W * .15, W * .13, W * .015, RED);
     ctx.shadowColor = 'transparent';
-    write(ctx, 'REEL', 0, W * .046, W * .042, W * .13, { weight: 700 });
+    write(ctx, 'REEL', 0, W * .046, W * .042, W * .13, { weight: 700, role: 'fixed' });
     box(ctx, -W * .062, -W * .17, W * .124, W * .165, W * .062, '#2c2f39');
     ctx.fillStyle = 'rgba(255,255,255,.13)';
     for (let row = 0; row < 5; row++) for (let i = -2; i < 3; i++) ctx.fillRect(i * W * .021 - W * .004, -W * .145 + row * W * .026, W * .008, W * .008);
@@ -739,18 +730,20 @@ function levels(ctx, W, H, s, photos, settings) {
   const shake = share >= 1 && s.of > 1 ? W * .006 : 0, t = s.time * 40;
   shaken(ctx, W, H, photos[s.photo], Math.sin(t) * shake, Math.cos(t * 1.4) * shake, 1.05 + kick(s.since, .12) + s.u * .05, settings);
   shade(ctx, W, H, .55, .5);
-  say(ctx, s.words.head, W / 2, H * .105, W * .046, W * .84, { weight: 600, rows: 1 });
-  at(ctx, W / 2, H * .175, spring(s.since / .3), 0, () => {
-    say(ctx, (s.who || `Level ${s.line + 1}`).toUpperCase(), 0, 0, W * .13, W * .84, { rows: 1, font: WIDE, weight: 800, color, look: 'outline' });
+  // The title, the level and its gauge move together.
+  const top = moved(H * .105, H, .08, .5);
+  say(ctx, s.words.head, W / 2, top, W * .046, W * .84, { weight: 600, rows: 1 });
+  at(ctx, W / 2, top + H * .07, spring(s.since / .3), 0, () => {
+    say(ctx, (s.who || `Level ${s.line + 1}`).toUpperCase(), 0, 0, W * .13, W * .84, { rows: 1, font: WIDE, weight: 800, color, role: 'fixed', look: 'outline' });
   });
   // The gauge fills one block a level.
   const w = W * .6 / s.of;
   for (let i = 0; i < s.of; i++) {
     const on = i < s.line ? 1 : i === s.line ? out((s.since - .15) / .4) : 0;
-    box(ctx, W * .2 + i * w, H * .235, w - W * .015, W * .035, W * .008, 'rgba(255,255,255,.28)');
-    if (on) box(ctx, W * .2 + i * w, H * .235, (w - W * .015) * on, W * .035, W * .008, color);
+    box(ctx, W * .2 + i * w, top + H * .13, w - W * .015, W * .035, W * .008, 'rgba(255,255,255,.28)');
+    if (on) box(ctx, W * .2 + i * w, top + H * .13, (w - W * .015) * on, W * .035, W * .008, color);
   }
-  if (s.text) tag(ctx, W, s.text, H * .76, { rows: 2 });
+  if (s.text) tag(ctx, W, s.text, moved(H * .76, H, .4), { rows: 2 });
 }
 
 function months(ctx, W, H, s, photos, settings) {
@@ -759,23 +752,24 @@ function months(ctx, W, H, s, photos, settings) {
     picture(ctx, photo, 0, 0, W, H, 1.04, settings);
     drain(ctx, 0, 0, W, H, .9);
     fill(ctx, W, H, 'rgba(0,0,0,.45)');
-    return void say(ctx, s.text, W / 2, H * .46, W * .066, W * .76, { weight: 600, rows: 4 });
+    return void say(ctx, s.text, W / 2, moved(H * .46, H, .2, .8), W * .066, W * .76, { weight: 600, rows: 4 });
   }
   picture(ctx, photo, 0, 0, W, H, 1.02 + kick(s.since, .06) + s.u * .03, settings);
   if (s.closing) {
     fill(ctx, W, H, `rgba(0,0,0,${.4 * out(s.since / .3)})`);
-    return void say(ctx, s.text, W / 2, H * .46, W * .12, W * .8, { weight: 600, rows: 2 });
+    return void say(ctx, s.text, W / 2, moved(H * .46, H, .2, .8), W * .12, W * .8, { weight: 600, rows: 2 });
   }
   shade(ctx, W, H, .1, .5);
   shadow(ctx, W * .02, 'rgba(0,0,0,.8)');
-  say(ctx, s.text, W / 2, H * .75, W * .05, W * .84, { weight: 600, rows: 2 });
+  const low = moved(H * .75, H, .1, .84);
+  say(ctx, s.text, W / 2, low, W * .05, W * .84, { weight: 600, rows: 2 });
   ctx.shadowColor = 'transparent';
   // The year, one dot a clip.
   const gap = Math.min(W * .05, W * .8 / s.words.lines.length);
   s.words.lines.forEach((_, i) => {
     ctx.fillStyle = i <= s.line ? '#fff' : 'rgba(255,255,255,.35)';
     ctx.beginPath();
-    ctx.arc(W / 2 + (i - (s.words.lines.length - 1) / 2) * gap, H * .81, i === s.line ? W * .012 : W * .008, 0, 7);
+    ctx.arc(W / 2 + (i - (s.words.lines.length - 1) / 2) * gap, low + H * .06, i === s.line ? W * .012 : W * .008, 0, 7);
     ctx.fill();
   });
 }
@@ -796,7 +790,7 @@ function inside(ctx, W, H, s, photos) {
     cover(ctx, photos[(s.index + depth) % n], x, y, w, h);
   }
   shadow(ctx, W * .02, 'rgba(0,0,0,.6)');
-  say(ctx, s.text, W / 2, H * .13, W * .11, W * .84, { rows: 2, font: WIDE, weight: 800 });
+  say(ctx, s.text, W / 2, moved(H * .13, H), W * .11, W * .84, { rows: 2, font: WIDE, weight: 800 });
 }
 
 function babyfaces(ctx, W, H, s, photos) {
@@ -852,7 +846,7 @@ function slowmo(ctx, W, H, s, photos, settings) {
   const last = s.index === s.shots.length - 1;
   ctx.globalAlpha = Math.min(smooth((s.since - .4) / .7), last ? 1 : smooth((s.length - s.since) / .4));
   shadow(ctx, W * .025, 'rgba(0,0,0,.75)');
-  say(ctx, s.text, W / 2, H * .76, W * .062, W * .8, { font: SERIF, weight: 400, italic: true, rows: 2 });
+  say(ctx, s.text, W / 2, moved(H * .76, H), W * .062, W * .8, { font: SERIF, weight: 400, italic: true, rows: 2 });
 }
 
 function leaving(ctx, W, H, s, photos) {
@@ -884,16 +878,16 @@ function leaving(ctx, W, H, s, photos) {
     // Written out, then struck through.
     const p = now ? clampUnit(s.since / (s.length * .45)) : 1, cross = now ? out((s.since - s.length * .55) / .25) : 1;
     const text = line.slice(0, Math.ceil(p * line.length));
-    ctx.font = `400 ${W * .05}px ${HAND}`;
+    ctx.font = `400 ${W * .05}px ${face(HAND)}`;
     const size = W * .05 * Math.min(1, w * .82 / (ctx.measureText(line).width || 1));
-    ctx.font = `400 ${size}px ${HAND}`;
-    ctx.fillStyle = cross >= 1 ? 'rgba(17,19,24,.5)' : '#1d3a8a';
+    ctx.font = `400 ${size}px ${face(HAND)}`;
+    ctx.fillStyle = cross >= 1 ? 'rgba(17,19,24,.5)' : inked('#1d3a8a');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x + w * .13, top);
     if (cross > 0) {
       const wide = ctx.measureText(line).width + W * .03;
-      ctx.strokeStyle = RED;
+      ctx.strokeStyle = lit(RED);
       ctx.lineWidth = W * .009;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -921,7 +915,7 @@ function vision(ctx, W, H, s, photos, settings) {
     ctx.restore();
     flash(ctx, W, H, s.since, .6);
     say(ctx, 'REALITY', W / 2, H * .17, W * .1, W * .8, { look: 'label', back: RED, rows: 1 });
-    return void say(ctx, s.text, W / 2, H * .77, W * .085, W * .84, { look: 'outline', rows: 2 });
+    return void say(ctx, s.text, W / 2, moved(H * .77, H, .3), W * .085, W * .84, { look: 'outline', rows: 2 });
   }
   // Cork, with the dream pinned to it.
   fill(ctx, W, H, '#c79a63');
@@ -965,7 +959,7 @@ function mission(ctx, W, H, s, photos, settings) {
     ctx.fillRect(0, H * .46 - H * .09 * band, W, H * .18 * band);
     at(ctx, W / 2, H * .445, 2 - out((s.since - .15) / .25), 0, () => {
       ctx.globalAlpha = clampUnit((s.since - .15) / .15);
-      say(ctx, s.text, 0, 0, W * .13, W * .9, { rows: 1, font: WIDE, weight: 800, color: YELLOW, look: 'outline' });
+      say(ctx, s.text, 0, 0, W * .13, W * .9, { rows: 1, font: WIDE, weight: 800, color: YELLOW, look: 'outline', role: 'highlight' });
     });
     ctx.globalAlpha = clampUnit((s.since - .7) / .2);
     return void write(ctx, 'friendship +100', W / 2, H * .512, W * .056, W * .8, { weight: 600 });
@@ -977,8 +971,8 @@ function mission(ctx, W, H, s, photos, settings) {
   ctx.save();
   shadow(ctx, W * .01, '#000');
   write(ctx, `${String(9 + s.index * 3).padStart(2, '0')}:${String(Math.floor(s.since * 12) + 10)}`, right, H * .105, W * .056, W * .3, { weight: 700, align: 'right' });
-  write(ctx, `$${String(cash).padStart(8, '0')}`, right, H * .14, W * .062, W * .5, { weight: 700, align: 'right', color: '#7ddc7a' });
-  for (let i = 0; i < 5; i++) write(ctx, '★', right - i * W * .062, H * .176, W * .06, W, { align: 'right', color: i <= s.index ? YELLOW : 'rgba(255,255,255,.3)' });
+  write(ctx, `$${String(cash).padStart(8, '0')}`, right, H * .14, W * .062, W * .5, { weight: 700, align: 'right', color: '#7ddc7a', role: 'fixed' });
+  for (let i = 0; i < 5; i++) write(ctx, '★', right - i * W * .062, H * .176, W * .06, W, { align: 'right', role: 'fixed', color: i <= s.index ? YELLOW : 'rgba(255,255,255,.3)' });
   ctx.restore();
   // A round map with a route that is slowly driven.
   const x = W * .21, y = H * .78, r = W * .15;
@@ -1021,7 +1015,7 @@ function mission(ctx, W, H, s, photos, settings) {
   ctx.lineTo(x, y + W * .009);
   ctx.lineTo(x - W * .018, y + W * .018);
   ctx.fill();
-  if (s.words.head) say(ctx, s.words.head, W * .07, H * .125, W * .058, W * .42, { align: 'left', rows: 3, look: 'outline', color: YELLOW });
+  if (s.words.head) say(ctx, s.words.head, W * .07, H * .125, W * .058, W * .42, { align: 'left', rows: 3, look: 'outline', color: YELLOW, role: 'highlight' });
   say(ctx, s.text, W * .41, H * .78, W * .054, W * .52, { align: 'left', rows: 4, look: 'outline', weight: 600 });
 }
 
@@ -1045,7 +1039,7 @@ function copypose(ctx, W, H, s, photos) {
     ctx.restore();
     const p = clampUnit(s.since / .55), bounce = p < 1 ? 0 : Math.max(0, .06 * Math.sin((s.since - .55) * 18) * (1 - (s.since - .55) * 4));
     at(ctx, W * (.5 + (1 - p) * .5), H * (.5 - Math.sin(p * Math.PI) * .22 + (1 - p) * .5), 1 + bounce, (1 - p) * 9 + .03, () => card(ctx, pose, W * .82, H * .5));
-    say(ctx, s.words.head, W / 2, H * .15, W * .1, W * .84, { look: 'outline', rows: 2, font: WIDE, weight: 800 });
+    say(ctx, s.words.head, W / 2, moved(H * .15, H), W * .1, W * .84, { look: 'outline', rows: 2, font: WIDE, weight: 800 });
     return;
   }
   const since = s.since - cut;
@@ -1058,13 +1052,13 @@ function copypose(ctx, W, H, s, photos) {
   if (hit > 0) {
     at(ctx, W * .68, H * .2, 2.4 - 1.4 * out(hit / .18), .1, () => {
       ctx.globalAlpha = clampUnit(hit / .08);
-      ctx.strokeStyle = RED;
+      ctx.strokeStyle = lit(RED);
       ctx.lineWidth = W * .014;
       box(ctx, -W * .19, -W * .1, W * .38, W * .2, W * .03, 'rgba(255,255,255,.92)');
       ctx.stroke();
-      write(ctx, s.score, 0, W * .004, W * .13, W * .33, { weight: 700, color: RED });
+      write(ctx, s.score, 0, W * .004, W * .13, W * .33, { weight: 700, color: RED, role: 'highlight' });
     });
-    if (s.text) tag(ctx, W, s.text, H * .77, { rows: 2 });
+    if (s.text) tag(ctx, W, s.text, moved(H * .77, H, .5), { rows: 2 });
   }
 }
 
@@ -1081,9 +1075,9 @@ function languages(ctx, W, H, s, photos, settings) {
   picture(ctx, photos[s.photo], 0, 0, W, H, 1.03 + s.u * .04, settings);
   ctx.restore();
   shade(ctx, W, H, .3, .6);
-  tag(ctx, W, s.words.head, H * .16, { rows: 2 });
-  if (s.closing) return void tag(ctx, W, s.text, H * .76, { rows: 2 });
-  at(ctx, W / 2, H * .745, spring((s.since - .3) / .3), 0, () => {
+  tag(ctx, W, s.words.head, moved(H * .16, H), { rows: 2 });
+  if (s.closing) return void tag(ctx, W, s.text, moved(H * .76, H), { rows: 2 });
+  at(ctx, W / 2, moved(H * .745, H, .3, .85), spring((s.since - .3) / .3), 0, () => {
     shadow(ctx, W * .04);
     box(ctx, -W * .42, -W * .125, W * .84, W * .25, W * .04, 'rgba(16,20,38,.88)');
     ctx.shadowColor = 'transparent';
@@ -1091,7 +1085,7 @@ function languages(ctx, W, H, s, photos, settings) {
     // The level, like on a CV.
     for (let i = 0; i < 5; i++) {
       const on = i < s.level && s.since > .5 + i * .09;
-      ctx.fillStyle = on ? YELLOW : 'rgba(255,255,255,.22)';
+      ctx.fillStyle = on ? lit(YELLOW) : 'rgba(255,255,255,.22)';
       ctx.beginPath();
       ctx.arc(-W * .345 + i * W * .07, W * .06, on ? W * .023 : W * .019, 0, 7);
       ctx.fill();
@@ -1105,8 +1099,9 @@ function business(ctx, W, H, s, photos, settings) {
   const step = s.time * Math.PI * 1.9;
   shaken(ctx, W, H, photos[s.photo], Math.sin(step / 2) * W * .012, -Math.abs(Math.sin(step / 2)) * W * .014, 1.08 + s.time / s.total * .14, settings);
   fill(ctx, W, H, `rgba(0,0,0,${.1 + .22 * s.shown / Math.max(1, s.words.lines.length)})`);
-  const { height } = say(ctx, s.words.head, W / 2, H * .12, W * .054, W * .8, { look: 'label', color: INK, weight: 600, from: 'top', rows: 2 });
-  let y = H * .12 + height + W * .035;
+  const top = moved(H * .12, H, .06, .4);
+  const { height } = say(ctx, s.words.head, W / 2, top, W * .054, W * .8, { look: 'label', color: INK, weight: 600, from: 'top', rows: 2 });
+  let y = top + height + W * .035;
   const size = Math.min(W * .054, (H * .8 - y) / (Math.max(1, s.words.lines.length) * 1.75));
   s.words.lines.slice(0, s.shown).forEach((line, i) => {
     const p = i === s.shown - 1 ? spring(s.since / .22) : 1;
@@ -1126,16 +1121,16 @@ function study(ctx, W, H, s, photos) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(x, y, w, h);
   ctx.restore();
-  write(ctx, 'Journal of Things I Have Decided Are True', left, y + h * .035, W * .025, wide, { align: 'left', color: '#6b7280' });
+  write(ctx, 'Journal of Things I Have Decided Are True', left, y + h * .035, W * .025, wide, { align: 'left', color: '#6b7280', role: 'fixed' });
   ctx.fillStyle = '#c9ced6';
   ctx.fillRect(left, y + h * .052, wide, W * .002);
   say(ctx, s.words.head, W / 2, y + h * .108, W * .066, wide, { font: SERIF, color: INK, rows: 2, leading: 1.1 });
-  write(ctx, 'Me et al., 2026   ·   Sample size: my friends', W / 2, y + h * .178, W * .029, wide, { color: '#6b7280' });
+  write(ctx, 'Me et al., 2026   ·   Sample size: my friends', W / 2, y + h * .178, W * .029, wide, { color: '#6b7280', role: 'fixed' });
   // The evidence.
   const tall = h * .27;
   cover(ctx, photo, left, y + h * .21, wide, tall, 1.02 + s.u * .04);
   drain(ctx, left, y + h * .21, wide, tall, .55);
-  say(ctx, 'Fig. 1. The researchers at work.', left, y + h * .505, W * .029, wide, { font: SERIF, weight: 400, italic: true, align: 'left', rows: 1, color: '#374151' });
+  say(ctx, 'Fig. 1. The researchers at work.', left, y + h * .505, W * .029, wide, { font: SERIF, weight: 400, italic: true, align: 'left', rows: 1, color: '#374151', role: 'fixed' });
   if (s.bars) {
     const rows = s.words.lines.map(line => { const [who, much] = pair(line); return [who, Math.min(100, Number(much.replace(/[^\d.]/g, '')) || 0)]; });
     const gap = Math.min(h * .1, h * .3 / Math.max(1, rows.length));
@@ -1143,7 +1138,7 @@ function study(ctx, W, H, s, photos) {
       const top = y + h * .555 + i * gap, p = s.closing ? 1 : out((s.since - i * .3) / .7);
       say(ctx, who, left, top, W * .034, wide, { align: 'left', weight: 600, rows: 1, color: INK });
       box(ctx, left, top + W * .03, wide * .82, W * .042, W * .006, '#e8ebf0');
-      if (p && much) box(ctx, left, top + W * .03, wide * .82 * much / 100 * p, W * .042, W * .006, i ? '#8aa4c8' : '#0a6dce');
+      if (p && much) box(ctx, left, top + W * .03, wide * .82 * much / 100 * p, W * .042, W * .006, i ? '#8aa4c8' : lit('#0a6dce'));
       write(ctx, `${Math.round(much * p)}%`, left + wide, top + W * .052, W * .046, wide * .16, { weight: 700, align: 'right', color: INK });
     });
   } else {
@@ -1184,8 +1179,8 @@ function money(ctx, W, H, s, photos) {
   ctx.rect(x, top, w, h);
   ctx.clip();
   const mono = (text, tx, ty, size, align, weight = 400, max = w * .6) => {
-    ctx.font = `${weight} ${size}px ${MONO}`;
-    ctx.fillStyle = INK;
+    ctx.font = `${weight} ${size}px ${face(MONO)}`;
+    ctx.fillStyle = inked(INK);
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.fillText(text, tx, ty, max);
@@ -1211,7 +1206,7 @@ function money(ctx, W, H, s, photos) {
   const tap = Math.sin(clampUnit(s.since / .5) * Math.PI);
   at(ctx, W * .84, top + W * (.42 - .3 * tap), 1, -.35 + tap * .12, () => {
     shadow(ctx, W * .05);
-    box(ctx, -W * .17, -W * .105, W * .34, W * .21, W * .022, '#0a6dce');
+    box(ctx, -W * .17, -W * .105, W * .34, W * .21, W * .022, lit('#0a6dce'));
     ctx.shadowColor = 'transparent';
     box(ctx, -W * .13, -W * .05, W * .05, W * .04, W * .007, '#e9c46a');
     ctx.fillStyle = 'rgba(255,255,255,.75)';

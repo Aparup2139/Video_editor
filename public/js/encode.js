@@ -3,7 +3,7 @@
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
 import { FPS } from './motion.js';
 import { drawFrame } from './templates.js';
-import { lengthOf } from './timelines.js';
+import { lengthOf, timed } from './timelines.js';
 import { RATE, renderTrack } from './audio.js';
 
 const WIDTH = 1080, HEIGHT = 1920, BITRATE = 14e6;
@@ -16,7 +16,7 @@ export async function makeVideo(photos, settings, onProgress = () => {}, track =
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw = time => drawFrame(ctx, WIDTH, HEIGHT, time, photos, settings);
-  const length = lengthOf(photos.length, settings);
+  const length = lengthOf(photos.length, timed(photos, settings));
   const config = await h264Config();
   const music = track && await renderTrack(track.buffer, track.start, length);
   return config ? encodeMp4(canvas, draw, length, config, onProgress, music) : record(canvas, draw, length, onProgress, music);

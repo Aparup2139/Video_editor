@@ -1,14 +1,16 @@
 // The page: photo strip, tile editor, settings, preview player and export.
 
-import { DEFAULTS, HOLD_START, clampSpot } from './motion.js';
-import { cropOf, drawPhoto } from './render.js';
+import { DEFAULTS, HOLD_START, clamp, clampSpot } from './motion.js';
+import { cropKey, cropOf, drawPhoto } from './render.js';
 import { drawFrame } from './templates.js';
-import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf } from './timelines.js';
+import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf, timed } from './timelines.js';
 import { decodeSong, follow, stop, unlock } from './audio.js';
 import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
 import { moveItem } from './order.js';
 import { textMoment } from './words.js';
+import { COLOURS, FONTS, MOVES, NO_HIGHLIGHT } from './style.js';
+import { fitting, matches } from './find.js';
 import { FIELDS, FORMATS, GROUPS, formatNeeds, wordsOf } from './formats.js';
 import { defaultTrack } from './tracks.js';
 import { findEmptySpot, fitPhoto, loadAll, loadPhoto } from './photos.js';
@@ -40,7 +42,9 @@ const cast = (template = settings.template) => {
   const order = photos[0]?.sample && FORMATS[template]?.sample;
   return order && photos.length > Math.max(...order) ? order.map(i => photos[i]) : photos;
 };
-const total = () => lengthOf(cast().length, settings);
+// The settings of a template, with the time each photo stays.
+const plan = (template = settings.template) => timed(cast(template), template === settings.template ? settings : { ...settings, template });
+const total = () => lengthOf(cast().length, plan());
 const say = text => { $('status').textContent = text; };
 
 /* ---------- preview player ---------- */
@@ -64,7 +68,7 @@ function tick(now) {
   }
   if (!busy && photos.length) decorate(now);
   if (drag?.active && drag.scroll) { strip.scrollLeft += drag.scroll; aim(); }
-  follow(song()?.buffer, song() ? songStart(song().offset, settings) + time : 0, playing && !busy && photos.length > 0);
+  follow(song()?.buffer, song() ? songStart(song().offset, plan()) + time : 0, playing && !busy && photos.length > 0);
   requestAnimationFrame(tick);
 }
 
@@ -77,7 +81,7 @@ function setPlaying(value) {
 function jumpToSelected() {
   if (busy) return;
   const shown = cast();
-  time = startOf(Math.max(0, shown.indexOf(photos[selected])), settings, shown.length);
+  time = startOf(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length);
   if (!playing) paint();
 }
 
@@ -151,6 +155,9 @@ function fillDrum() {
 
 /* ---------- drawing the controls ---------- */
 
+// A viral format can be made from a single photo.
+const fewest = () => (isFormat() ? 1 : 2);
+
 function refresh() {
   // A song timed by hand brings its beat, for as long as its speed is left alone.
   settings.songBeat = song()?.beat && settings.bpm === song().heard ? song().beat : null;
@@ -160,7 +167,7 @@ function refresh() {
   $('count').textContent = photos[0]?.sample
     ? 'These are sample photos. Add your own to replace them.'
     : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. ${openingLine(settings.template)}`
-      : 'Add at least two photos.';
+      : `Add at least ${fewest() > 1 ? 'two photos' : 'one photo'}.`;
   $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n, isFormat() ? formatNeeds(settings) : photosNeeded(settings), followsSong(settings));
   $('strip').replaceChildren(...photos.map(thumbnail));
 
@@ -175,8 +182,8 @@ function refresh() {
   $('earlier').disabled = busy || selected < 1;
   $('later').disabled = busy || selected >= n - 1;
   $('remove').disabled = busy || !n;
-  $('make').disabled = busy || n < 2;
-  $('auto').disabled = $('shift').disabled = $('reset').disabled = busy;
+  $('make').disabled = busy || n < fewest();
+  $('auto').disabled = $('reset').disabled = busy;
 
   for (const key of Object.keys(DEFAULTS)) {
     const input = $(key);
@@ -201,7 +208,8 @@ function refresh() {
     if (picked && !was) coverflow.centre(card);
     if (!picked && was && photos.length) drawCard(card);
   }
-  $('prevLook').disabled = $('nextLook').disabled = $('heroAdd').disabled = $('motion').disabled = busy;
+  $('prevLook').disabled = $('nextLook').disabled = busy || !shownCards().length;
+  $('heroAdd').disabled = $('motion').disabled = busy;
   runScene();
   drawPosters();
 
@@ -213,6 +221,10 @@ function refresh() {
   $('leftLabel').textContent = magazine ? 'Magazine name' : 'Text on the left';
   $('rightLabel').textContent = magazine ? 'Headline' : 'Text on the right';
   drawEditor();
+  drawCrop();
+  showPhoto();
+  showStyle();
+  suggest();
 }
 
 /* ---------- template cards ---------- */
@@ -256,16 +268,31 @@ for (const option of $('template').options) {
 }
 const coverflow = startCoverflow($('picker'));
 
-// Buttons that show one kind of template at a time.
+// Buttons that show one kind of template at a time, and a search over all of them.
 let group = 'all';
+let fits = null; // the templates that suit the visitor's photos: { count, exact, templates }
 function showGroup(next) {
   group = next;
-  for (const button of $('groups').children) button.setAttribute('aria-pressed', button.value === group);
-  for (const card of $('picker').children) card.hidden = group !== 'all' && groupOf(card.value) !== group;
+  $('find').value = '';
+  filterCards();
+}
+function filterCards() {
+  const query = $('find').value.trim();
+  for (const button of $('groups').children) button.setAttribute('aria-pressed', !query && button.value === group);
+  for (const card of $('picker').children) {
+    card.hidden = query ? !matches(query, card.value, card.querySelector('strong').textContent, card.querySelector('small').textContent)
+      : group === 'fits' ? !fits.templates.includes(card.value) : group !== 'all' && groupOf(card.value) !== group;
+  }
+  const found = shownCards().length;
+  $('found').textContent = query ? (found ? `${found} ${found > 1 ? 'templates match' : 'template matches'} “${query}”.` : `No template matches “${query}”. Try another word.`)
+    : group === 'fits' ? (fits.exact ? `These suit ${photoCount(fits.count)}.` : `Nothing suits exactly ${photoCount(fits.count)}. These come closest.`) : '';
+  $('prevLook').disabled = $('nextLook').disabled = busy || !found;
+  if (!found) return;
   const picked = [...$('picker').children].find(card => card.value === settings.template);
   coverflow.centre(picked.hidden ? shownCards()[0] : picked, false);
   coverflow.pose();
 }
+const photoCount = n => `${n} ${n > 1 ? 'photos' : 'photo'}`;
 const shownCards = () => [...$('picker').children].filter(card => !card.hidden);
 for (const [value, label] of [['all', 'All'], ...Object.entries(GROUPS)]) {
   const button = document.createElement('button'), count = document.createElement('small');
@@ -277,10 +304,42 @@ for (const [value, label] of [['all', 'All'], ...Object.entries(GROUPS)]) {
   button.onclick = () => showGroup(value);
   $('groups').append(button);
 }
+$('find').oninput = filterCards;
+$('find').onkeydown = e => {
+  if (e.key === 'Escape') showGroup(group);
+  if (e.key === 'Enter' && !busy) shownCards()[0]?.click();
+};
+
+// Offers the templates that suit the visitor's photos. Worked out again only when their number
+// changes, so that a card does not vanish while its words are being edited.
+function suggest() {
+  const count = photos[0]?.sample ? 0 : photos.length;
+  if (count !== (fits?.count ?? 0)) {
+    fits = count ? { count, ...fitting([...$('template').options].map(option => option.value), count, settings) } : null;
+    $('groups').querySelector('[value=fits]')?.remove();
+    if (fits) {
+      const button = document.createElement('button'), number = document.createElement('small');
+      button.value = 'fits';
+      button.textContent = `${fits.exact ? 'Fits' : 'Closest to'} your ${photoCount(count)}`;
+      number.textContent = fits.templates.length;
+      button.append(' ', number);
+      button.onclick = () => showGroup('fits');
+      $('groups').children[0].after(button);
+    }
+    if (group === 'fits') { if (!fits) group = 'all'; filterCards(); }
+  }
+  $('suggest').hidden = !fits;
+  $('suggest').disabled = busy;
+  if (fits) $('suggest').textContent = `See ${fits.templates.length} ${fits.templates.length > 1 ? 'templates' : 'template'} ${fits.exact ? 'that fit' : 'closest to'} ${photoCount(count)}`;
+}
+$('suggest').onclick = () => {
+  showGroup('fits');
+  $('looks').scrollIntoView({ behavior: calm ? 'instant' : 'smooth' });
+};
 
 // One template card at `at` seconds, or at the moment that shows it best.
 function drawCard(card, at = null) {
-  const look = { ...settings, template: card.value }, canvas = card.querySelector('canvas');
+  const look = plan(card.value), canvas = card.querySelector('canvas');
   const shown = cast(card.value), length = lengthOf(shown.length, look), format = FORMATS[card.value];
   const poster = format ? textMoment(format.poster ?? 'lines', shown.length, look) ?? textMoment('head', shown.length, look)
     : textMoment(POSTERS[card.value] ?? 'left', shown.length, look);
@@ -290,7 +349,7 @@ function drawCard(card, at = null) {
 // The arrows pick the template beside this one.
 const stepLook = by => {
   const cards = shownCards(), now = cards.findIndex(card => card.value === settings.template);
-  cards[now < 0 ? 0 : (now + by + cards.length) % cards.length].click();
+  cards[now < 0 ? 0 : (now + by + cards.length) % cards.length]?.click();
 };
 $('prevLook').onclick = () => stepLook(-1);
 $('nextLook').onclick = () => stepLook(1);
@@ -321,7 +380,7 @@ const counters = [...words.querySelectorAll('input')].map(input => {
 // While a text box is in use the preview holds still on the moment that shows it.
 let resume = false;
 words.addEventListener('focusin', e => {
-  const at = textMoment(e.target.id, cast().length, settings);
+  const at = textMoment(e.target.id, cast().length, plan());
   if (at === null || !photos.length || busy) return;
   if (!document.body.classList.contains('editing')) resume = playing;
   document.body.classList.add('editing');
@@ -339,7 +398,7 @@ words.addEventListener('focusout', e => {
 // The strip is rebuilt on every change, even a typed letter, so its pictures are kept.
 const pictures = new WeakMap();
 function thumbPicture(photo) {
-  const key = `${settings.shape} ${photo.shift}`, kept = pictures.get(photo);
+  const key = `${settings.shape} ${cropKey(photo)}`, kept = pictures.get(photo);
   if (kept?.key === key) return kept.canvas;
   const canvas = document.createElement('canvas'), crop = cropOf(photo, settings.shape);
   canvas.width = 184;
@@ -357,6 +416,12 @@ function thumbnail(photo, i) {
   number.textContent = i + 1;
   const button = document.createElement('button');
   button.append(thumbPicture(photo), number);
+  if (photo.hold !== 1) {
+    const hold = document.createElement('b');
+    hold.className = 'hold';
+    hold.textContent = `${photo.hold}×`;
+    button.append(hold);
+  }
   button.setAttribute('aria-pressed', i === selected);
   button.setAttribute('aria-label', `Photo ${i + 1}`);
   button.onclick = () => { selected = i; refresh(); jumpToSelected(); };
@@ -375,9 +440,6 @@ function drawEditor() {
   ctx.imageSmoothingQuality = 'high';
   drawPhoto(ctx, photos, selected, WHOLE, { x: 0, y: 0, w: W, h: H }, settings);
 
-  const crop = cropOf(photo, shape);
-  $('shift').value = photo.shift;
-  $('shiftBox').hidden = Math.abs(crop.w - photo.w) + Math.abs(crop.h - photo.h) < 4;
   $('auto').hidden = selected === 0;
   $('editorTitle').textContent = selected ? `Where photo ${selected} appears in photo ${selected + 1}` : 'Photo 1 opens the reel';
   $('editorHelp').textContent = selected
@@ -389,6 +451,168 @@ function drawEditor() {
     ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
     ctx.strokeRect(x * W - w / 2 - 4, y * H - h / 2 - 4, w + 8, h + 8);
   }
+}
+
+/* ---------- one photo: its crop and its time ---------- */
+
+// The shape of the picture the photo has to fill.
+const frameShape = () => (['zoom', 'collage'].includes(settings.template) ? settings.shape
+  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut'].includes(settings.template) ? settings.frame : 16 / 9);
+
+function drawCrop() {
+  const canvas = $('crop'), photo = photos[selected];
+  $('photoPanel').hidden = !photo;
+  if (!photo) return;
+  const k = Math.min(900 / photo.w, 900 / photo.h), W = Math.round(photo.w * k), H = Math.round(photo.h * k);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const ctx = canvas.getContext('2d'), crop = cropOf(photo, frameShape());
+  const [x, y, w, h] = [crop.x, crop.y, crop.w, crop.h].map(v => v * k);
+  ctx.drawImage(photo.mips.findLast(mip => mip.width >= W) ?? photo.mips[0], 0, 0, W, H);
+  ctx.fillStyle = 'rgba(0,0,0,.62)';
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.rect(x, y, w, h);
+  ctx.fill('evenodd');
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#fff';
+  ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+}
+
+// Whether a longer time for this photo would change the reel. Some templates share one beat
+// between many photos, and some do not use every photo.
+function holdMatters(photo) {
+  const shown = cast(), at = shown.indexOf(photo), length = hold => lengthOf(shown.length, { ...settings, holds: shown.map((_, i) => (i === at ? hold : 1)) });
+  return length(4) > length(1);
+}
+
+function showPhoto() {
+  const photo = photos[selected];
+  if (!photo) return;
+  const free = holdMatters(photo);
+  $('photoTitle').textContent = `Photo ${selected + 1}`;
+  $('photoZoom').value = photo.zoom;
+  $('zoomOut').textContent = `${photo.zoom.toFixed(1)}×`;
+  $('hold').value = photo.hold;
+  $('photoZoom').disabled = $('resetPhoto').disabled = $('fillScreen').disabled = busy;
+  $('hold').disabled = busy || !free;
+  $('holdNote').textContent = free ? '' : settings.template === 'wordcut' ? 'Here the words set the time. To hold one longer, write (2) after it.'
+    : settings.template === 'collage' ? 'Here every photo lands on the beat, so times are shared.' : 'This photo has no time of its own in this template.';
+  $('wholeNote').hidden = settings.template === 'zoom' || settings.fit === 'fill';
+}
+
+// Keeps the preview on the photo being changed.
+let resumeAfterCrop = false;
+function holdOnPhoto() {
+  const shown = cast();
+  resumeAfterCrop = playing;
+  setPlaying(false);
+  time = Math.min(total() - .05, startOf(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length) + .6);
+}
+function cropChanged() {
+  pictured = []; // every card shows this photo
+  changed();
+  if (resumeAfterCrop) setPlaying(true);
+  resumeAfterCrop = false;
+}
+function moveCrop(dx, dy) {
+  const photo = photos[selected], crop = cropOf(photo, frameShape()), room = [photo.w - crop.w, photo.h - crop.h];
+  photo.focus = photo.focus.map((at, i) => (room[i] > 1 ? clamp(at + [dx, dy][i] / room[i], 0, 1) : at));
+  drawCrop();
+  paint();
+}
+
+let grip = null; // where the crop was last dragged from
+$('crop').onpointerdown = e => {
+  if (busy || !e.isPrimary || e.button) return;
+  grip = [e.clientX, e.clientY];
+  $('crop').setPointerCapture(e.pointerId);
+  holdOnPhoto();
+  paint();
+};
+$('crop').onpointermove = e => {
+  if (!grip || !e.isPrimary) return;
+  const k = photos[selected].w / $('crop').getBoundingClientRect().width;
+  moveCrop((e.clientX - grip[0]) * k, (e.clientY - grip[1]) * k);
+  grip = [e.clientX, e.clientY];
+};
+$('crop').onpointerup = $('crop').onpointercancel = () => {
+  if (!grip) return;
+  grip = null;
+  cropChanged();
+};
+$('crop').onkeydown = e => {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!step || busy) return;
+  e.preventDefault();
+  holdOnPhoto();
+  moveCrop(...step.map(v => v * photos[selected].w * .02));
+  cropChanged();
+};
+$('photoZoom').oninput = e => {
+  if (!grip && !resumeAfterCrop) holdOnPhoto();
+  photos[selected].zoom = +e.target.value;
+  $('zoomOut').textContent = `${photos[selected].zoom.toFixed(1)}×`;
+  drawCrop();
+  paint();
+};
+$('photoZoom').onchange = cropChanged;
+$('hold').oninput = e => { photos[selected].hold = +e.target.value; changed(); jumpToSelected(); };
+$('fillScreen').onclick = () => { settings.fit = 'fill'; cropChanged(); };
+$('resetPhoto').onclick = () => { Object.assign(photos[selected], { focus: [.5, .5], zoom: 1, hold: 1 }); cropChanged(); };
+
+/* ---------- style ---------- */
+
+const styleOf = () => settings.styles?.[settings.template] ?? {};
+function restyle(change) {
+  settings.styles = { ...settings.styles, [settings.template]: { ...styleOf(), ...change } };
+  changed();
+}
+for (const [value, [name, family]] of Object.entries(FONTS)) {
+  const option = new Option(name, value);
+  option.style.fontFamily = family;
+  $('styleFont').append(option);
+}
+$('styleFont').oninput = e => restyle({ font: e.target.value || undefined });
+$('styleMove').oninput = e => restyle({ move: Math.abs(e.target.value) < .015 ? 0 : +e.target.value });
+$('resetStyle').onclick = () => {
+  settings.styles = { ...settings.styles, [settings.template]: {} };
+  changed();
+};
+
+const NAMES = ['White', 'Black', 'Yellow', 'Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Green'];
+for (const [id, part] of [['styleText', 'text'], ['styleHighlight', 'highlight']]) {
+  const none = document.createElement('button'), custom = document.createElement('input');
+  none.textContent = 'As designed';
+  none.value = '';
+  custom.type = 'color';
+  custom.setAttribute('aria-label', 'Another colour');
+  custom.oninput = () => restyle({ [part]: custom.value });
+  const swatches = COLOURS.map((colour, i) => {
+    const swatch = document.createElement('button');
+    swatch.className = 'swatch';
+    swatch.value = colour;
+    swatch.setAttribute('aria-label', NAMES[i]);
+    swatch.style.setProperty('--swatch', colour);
+    return swatch;
+  });
+  for (const button of [none, ...swatches]) button.onclick = () => restyle({ [part]: button.value || undefined });
+  $(id).append(none, ...swatches, custom);
+}
+
+function showStyle() {
+  const style = styleOf(), move = style.move ?? 0;
+  $('styleFont').value = style.font ?? '';
+  $('styleMove').value = move;
+  $('moveOut').textContent = move ? `${Math.round(Math.abs(move) * 100)}% ${move < 0 ? 'higher' : 'lower'}` : 'as designed';
+  $('moveBox').hidden = !MOVES.has(settings.template);
+  $('styleHighlight').hidden = NO_HIGHLIGHT.has(settings.template);
+  for (const [id, colour = ''] of [['styleText', style.text], ['styleHighlight', style.highlight]]) {
+    for (const button of $(id).querySelectorAll('button')) button.setAttribute('aria-pressed', button.value === colour);
+    const custom = $(id).querySelector('input');
+    custom.classList.toggle('on', Boolean(colour) && !COLOURS.includes(colour));
+    if (colour) custom.value = colour;
+  }
+  for (const control of [$('styleFont'), $('styleMove'), $('resetStyle'), ...document.querySelectorAll('.colours button, .colours input')]) control.disabled = busy;
 }
 
 /* ---------- changes ---------- */
@@ -650,7 +874,6 @@ $('template').addEventListener('input', () => {
   // The new template fades in on the phone.
   if (!calm) $('view').animate([{ opacity: 0, transform: 'scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.16, 1, .3, 1)' });
 });
-$('shift').oninput = e => { photos[selected].shift = +e.target.value; changed(); };
 $('auto').onclick = () => { photos[selected].spot = findEmptySpot(photos[selected], settings); changed(); jumpToSelected(); };
 
 /* ---------- placing the tile ---------- */
@@ -699,7 +922,7 @@ $('make').onclick = async () => {
   say('Making the video. Keep this tab open.');
   try {
     await loadFonts();
-    const track = song() && { buffer: song().buffer, start: songStart(song().offset, settings) };
+    const track = song() && { buffer: song().buffer, start: songStart(song().offset, plan()) };
     const { blob, ext, sound } = await makeVideo(cast(), settings, value => {
       $('progress').value = value;
       $('phone').style.setProperty('--made', value);
@@ -740,8 +963,8 @@ for (const id of ['scene', 'picker', 'view']) watcher.observe($(id));
 refresh();
 say('Reading your photos…');
 const stored = await loadPhotos();
-// What no longer opens is skipped.
-photos = (await loadAll(stored, ({ blob, spot, shift }) => loadPhoto(blob, settings, { spot, shift }, stored.length))).filter(Boolean);
+// What no longer opens is skipped. `shift` is how older versions kept the crop.
+photos = (await loadAll(stored, ({ blob, spot, shift = .5, focus = [shift, shift], zoom = 1, hold = 1 }) => loadPhoto(blob, settings, { spot, focus, zoom, hold }, stored.length))).filter(Boolean);
 if (!photos.length) photos = await starterPhotos(settings);
 selected = Math.min(1, photos.length - 1); // the first photo has no tile to place
 coverflow.centre([...$('picker').children].find(card => card.value === settings.template), false);
