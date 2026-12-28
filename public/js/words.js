@@ -13,6 +13,9 @@ export function textMoment(field, count, settings) {
   const { template, seconds, bpm } = settings, beat = 60 / bpm;
   const length = lengthOf(count, settings);
 
+  if (field === 'script') return .05;
+  if (field === 'signoff') return length - .5;
+  if (field === 'caption') return beat * 6; // every print of the first page is down
   if (field === 'left' || field === 'right') {
     if (template === 'polaroid') return Math.min(count - 1, 3) * seconds + .7;
     if (template === 'beat') return beat * .7;

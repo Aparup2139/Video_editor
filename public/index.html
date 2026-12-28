@@ -52,6 +52,8 @@
       <option value="goodbye" data-note="Prints, blur and film">Goodbye</option>
       <option value="theend" data-note="Lettered title, film credits">The End</option>
       <option value="rewind" data-note="Months count back">Rewind</option>
+      <option value="wordcut" data-note="One word on each cut">Word cuts</option>
+      <option value="collage" data-note="Photos pop into a collage">Collage</option>
     </select>
   </div>
 
@@ -104,6 +106,9 @@
         <label><span id="leftLabel">Text on the left</span><input type="text" id="left" maxlength="24"></label>
         <label><span id="rightLabel">Text on the right</span><input type="text" id="right" maxlength="24"></label>
       </div>
+      <label data-for="wordcut"><span>Words: one a beat. Join two with -, hold one with (2)</span><textarea id="script" rows="5" maxlength="900"></textarea></label>
+      <label data-for="wordcut"><span>Big last word</span><input type="text" id="signoff" maxlength="14"></label>
+      <label data-for="collage"><span>Caption</span><input type="text" id="caption" maxlength="60"></label>
       <label data-for="remember"><span>Opening word</span><input type="text" id="title" maxlength="14"></label>
       <label data-for="theend"><span>Big letters</span><input type="text" id="curtain" maxlength="12"></label>
       <label data-for="goodbye"><span>Goodbye word</span><input type="text" id="farewell" maxlength="14"></label>
@@ -118,22 +123,22 @@
 
     <div class="fields" data-panel="timing" hidden>
       <label data-for="zoom polaroid magazine"><span>Seconds per photo: <output id="secondsOut"></output></span><input type="range" id="seconds" min="1" max="4" step="0.01"></label>
-      <label data-for="beat remember goodbye theend rewind"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
+      <label data-for="beat remember goodbye theend rewind wordcut collage"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
     </div>
 
     <div class="fields" data-panel="look" hidden>
       <p data-for="zoom">Default look: 4:3 photo on black.</p>
       <label data-for="zoom"><span>Small photo size: <output id="tileOut"></output></span><input type="range" id="tile" min="0.06" max="0.2" step="0.005"></label>
-      <label data-for="zoom">Video shape<select id="shape">
+      <label data-for="zoom collage">Video shape<select id="shape">
         <option value="0.75">4:3 on black</option>
         <option value="1.25">4:5 on black</option>
         <option value="1.7777777777777777">Full screen 9:16</option>
       </select></label>
-      <label data-for="polaroid beat magazine remember goodbye theend rewind">Photos<select id="fit">
+      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage">Photos<select id="fit">
         <option value="whole">Show the whole photo</option>
         <option value="fill">Fill the screen (crops the edges)</option>
       </select></label>
-      <label data-for="remember goodbye theend rewind">Video shape<select id="frame">
+      <label data-for="remember goodbye theend rewind wordcut">Video shape<select id="frame">
         <option value="1.7777777777777777">Full screen 9:16</option>
         <option value="0.5625">Wide 16:9 on black</option>
       </select></label>

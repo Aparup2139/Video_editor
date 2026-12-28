@@ -2,5 +2,7 @@
   "remember": { "file": "remember.m4a", "bpm": 159.9, "offset": 0.309 },
   "goodbye": { "file": "goodbye.m4a", "bpm": 127.7, "offset": 0.117 },
   "theend": { "file": "theend.m4a", "bpm": 128.2, "offset": 0 },
-  "rewind": { "file": "rewind.m4a", "bpm": 129, "offset": 0.114 }
+  "rewind": { "file": "rewind.m4a", "bpm": 129, "offset": 0.114 },
+  "wordcut": { "file": "wordcut.m4a", "bpm": 93, "offset": 0.133, "beat": 0.2565 },
+  "collage": { "file": "collage.m4a", "bpm": 140, "offset": 0.357 }
 }

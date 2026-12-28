@@ -1,9 +1,16 @@
 // How many photos suit each template.
 
-const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60] };
+const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50] };
 const HEAVY = 100; // beyond this, loading and exporting get slow on small devices
 
-export function photoTip(template, count) {
+export function photoTip(template, count, needed, timed) {
+  if (template === 'wordcut') {
+    const exact = `Needs exactly ${needed} photos: one for each caption and one for the last.`;
+    if (count < needed) return `${exact} Add ${needed - count} more.`;
+    if (count > needed && timed) return `${exact} You have ${count}, so only the first ${needed} are used.`;
+    if (count > needed) return `${exact} You have ${count}, so words start again. Remove ${count - needed} for an exact fit.`;
+    return `${exact} You have ${count}: just right.`;
+  }
   const [least, most] = RANGES[template] ?? RANGES.zoom;
   const best = `Best with ${least} to ${most} photos.`;
   if (count < least) return `${best} Add ${least - count} more.`;
