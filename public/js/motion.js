@@ -19,6 +19,10 @@ export const DEFAULTS = {
   farewell: 'goodbye', // the handwritten word in Goodbye
   curtain: 'the end',  // the lettered title of The End
   name: '',            // goes where the credits say "your name"
+  // Word cuts: one word to a photo, then the sign-off.
+  script: 'तूने अभी देखा नहीं देखा है-तो जाना नहीं जाना है-तो माना नहीं मुझे पहचानना(2) नहीं दुनिया(2) दीवानी मेरी मेरे पीछे पीछे भागी किस में है दम यहां ठहरे जो मेरे आगे मेरे आगे आना नहीं देखो टकराना(2) नहीं किसी से भी हारे नहीं',
+  signoff: 'हम 👊',
+  caption: 'the people who made this year better 🤍', // across the collage
   rewindCredits: [
     'starring', 'your name', '',
     'featuring', 'the people who made this year', '',

@@ -3,8 +3,11 @@
 import { HOLD_END, HOLD_START, clamp, duration } from './motion.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
-const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind']; // templates that change photo on each beat
-const stepOf = settings => (BEATS.includes(settings.template) ? beatOf(settings) : settings.seconds);
+const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage']; // templates that change photo on each beat
+// Word cuts change twice a beat, so each word stays short.
+const wordStep = settings => .5 * beatOf(settings);
+const stepOf = settings => (settings.template === 'wordcut' ? wordStep(settings)
+  : BEATS.includes(settings.template) ? beatOf(settings) : settings.seconds);
 const isZoom = ({ template }) => ![...BEATS, 'polaroid', 'magazine'].includes(template);
 
 // The Remember title card, rounded to whole beats so the first photo lands on one.
@@ -31,12 +34,22 @@ export function lengthOf(count, settings) {
   if (settings.template === 'goodbye') return leadOf(settings) + cutsOf(count) * beatOf(settings) + 1.5;
   if (settings.template === 'theend') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.8;
   if (settings.template === 'rewind') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.2;
+  if (settings.template === 'wordcut') return wordPlan(count, settings).end + WORD_HOLD;
+  if (settings.template === 'collage') return pagesOf(count) * PAGE_BEATS * beatOf(settings) + .6;
   return count * stepOf(settings) + HOLD_END;
 }
 
 // Where the preview goes to show photo `index` arriving.
 export function startOf(index, settings) {
   if (!index) return 0;
+  if (settings.template === 'collage') {
+    const beat = beatOf(settings);
+    return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;
+  }
+  if (settings.template === 'wordcut') {
+    const { starts, shots } = wordPlan(index + 1, settings);
+    return starts[Math.min(index, shots)];
+  }
   const arrives = isZoom(settings) ? HOLD_START + (index - 1) * settings.seconds
     : leadOf(settings) + (index - (OPENS_ON_FIRST.includes(settings.template) ? 1 : 0)) * stepOf(settings);
   return Math.max(0, arrives - .25);
@@ -90,6 +103,7 @@ export function pageAt(time, count, { seconds }) {
 
 // Where in the song the video starts, so that photo changes fall on beats.
 export function songStart(offset, settings) {
+  if (followsSong(settings)) return 0; // its beat was counted from the start of the song
   const beat = beatOf(settings), { template, seconds } = settings;
   // How long into the video the first beat-matched moment comes.
   const lead = template === 'polaroid' ? Math.min(.6, seconds * .5) : isZoom(settings) ? HOLD_START : 0;
@@ -195,5 +209,56 @@ export function rewindAt(time, count, settings) {
     since,
     scroll: clamp((time - lead) / (length - .6 - lead), 0, 1),
     fade: clamp((time - (length - .8)) / .8, 0, 1),
+  };
+}
+
+// Word cuts: a photo and a word on every cut, then the last photo under a big sign-off.
+const WORD_HOLD = .6; // seconds the sign-off stays
+// One caption a word. "a-b" shares a cut, and "word(2)" or "word(2 beats)" holds it for two.
+function captionsOf({ script }) {
+  const tidy = script.replace(/\s*\(\s*(\d+)\s*(?:beats?)?\s*\)/gi, '($1)');
+  return tidy.split(/\s+/).filter(Boolean).map(word => ({
+    text: word.replace(/\(\d+\)/g, '').replace(/-/g, ' ').trim(),
+    beats: Number(word.match(/\((\d+)\)/)?.[1]) || 1,
+  }));
+}
+export const photosNeeded = settings => captionsOf(settings).length + 1; // one a caption, one for the sign-off
+export const followsSong = settings => settings.template === 'wordcut' && Boolean(settings.songBeat);
+
+// When each shot starts, ending with the sign-off. A timed song brings its own beat and says
+// the words once; otherwise the words go round until every photo has had a turn.
+function wordPlan(count, settings) {
+  const captions = captionsOf(settings), step = settings.songBeat || wordStep(settings);
+  const shots = settings.songBeat ? captions.length : Math.max(captions.length, count - 1, 1);
+  const starts = [0];
+  for (let shot = 0; shot < shots; shot++) starts.push(starts[shot] + (captions[shot % captions.length]?.beats ?? 1) * step);
+  return { captions, shots, starts, end: starts[shots] };
+}
+
+export function wordCutAt(time, count, settings) {
+  const { captions, shots, starts, end } = wordPlan(count, settings);
+  if (time >= end) return { photo: Math.min(count, shots + 1) - 1, word: settings.signoff, big: true, since: time - end };
+  let shot = 0;
+  while (starts[shot + 1] <= time) shot++;
+  return { photo: shot % count, word: captions[shot % captions.length]?.text ?? '', big: false, since: time - starts[shot] };
+}
+
+// Collage: pages of eight beats. Each starts on one photo, then prints pop onto it.
+const PAGE_BEATS = 8;
+const PER_PAGE = 11; // the background and ten prints
+const pagesOf = count => Math.max(4, Math.ceil(count / PER_PAGE));
+
+export function collageAt(time, count, settings) {
+  const beat = beatOf(settings);
+  const { index, since } = stepAt(time, pagesOf(count), PAGE_BEATS * beat);
+  const landed = Math.min(PER_PAGE - 1, Math.floor(since / (beat / 2)));
+  return {
+    photo: (index * PER_PAGE) % count,
+    since,
+    prints: Array.from({ length: landed }, (_, slot) => ({
+      slot,
+      photo: (index * PER_PAGE + slot + 1) % count,
+      age: since - (slot + 1) * beat / 2,
+    })),
   };
 }

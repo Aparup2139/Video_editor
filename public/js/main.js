@@ -3,7 +3,7 @@
 import { DEFAULTS, HOLD_START, clampSpot } from './motion.js';
 import { cropOf, drawPhoto } from './render.js';
 import { drawFrame } from './templates.js';
-import { lengthOf, snapSeconds, songStart, startOf } from './timelines.js';
+import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf } from './timelines.js';
 import { decodeSong, follow, stop, unlock } from './audio.js';
 import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
@@ -123,6 +123,8 @@ function fillDrum() {
 /* ---------- drawing the controls ---------- */
 
 function refresh() {
+  // A song timed by hand brings its beat, for as long as its speed is left alone.
+  settings.songBeat = song()?.beat && settings.bpm === song().heard ? song().beat : null;
   const n = photos.length;
   selected = Math.min(selected, Math.max(0, n - 1));
 
@@ -130,7 +132,7 @@ function refresh() {
     ? 'These are sample photos. Add your own to replace them.'
     : n ? `${n} ${n > 1 ? 'photos' : 'photo'}, ${total().toFixed(1)} seconds. ${openingLine(settings.template)}`
       : 'Add at least two photos.';
-  $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n);
+  $('tip').textContent = photoTip(settings.template, photos[0]?.sample ? 0 : n, photosNeeded(settings), followsSong(settings));
   $('strip').replaceChildren(...photos.map(thumbnail));
 
   $('add').disabled = $('addSong').disabled = busy;
@@ -180,7 +182,7 @@ function refresh() {
 /* ---------- template cards ---------- */
 
 // Which piece of text each card is pictured at.
-const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year' };
+const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption' };
 let pictured = []; // the photos the cards were last drawn from
 
 for (const option of $('template').options) {
@@ -406,7 +408,7 @@ async function loadDefault() {
     if (!response.ok) throw new Error(response.status);
     const blob = await response.blob(), buffer = await decodeSong(blob);
     const found = entry.bpm ? { bpm: entry.bpm, offset: entry.offset ?? 0 } : detectBeats(buffer.getChannelData(0), buffer.sampleRate);
-    if (found) songs[template] = { blob, name: entry.name ?? entry.file, buffer, ...found, heard: found.bpm, bundled: true };
+    if (found) songs[template] = { blob, name: entry.name ?? entry.file, buffer, ...found, heard: found.bpm, beat: entry.beat, bundled: true };
   } catch { message = 'The default song could not be loaded.'; }
   busy = false;
   changed();
@@ -540,7 +542,7 @@ $('defaultSong').onclick = () => {
 for (const event of ['pointerdown', 'keydown']) addEventListener(event, unlock);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
-const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name'];
+const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name', 'script', 'signoff', 'caption'];
 for (const key of Object.keys(DEFAULTS)) {
   $(key).oninput = e => {
     settings[key] = TEXT.includes(key) ? e.target.value : +e.target.value;
@@ -664,7 +666,8 @@ for (const { value } of $('template').options) {
 if (song()) settings.bpm = song().bpm;
 busy = false;
 say('');
-try { tracks = await (await fetch('tracks/tracks.json')).json(); } catch { /* no default songs */ }
+// The list is checked with the server each time, so a browser cannot keep an old copy.
+try { tracks = await (await fetch('tracks/tracks.json', { cache: 'no-cache' })).json(); } catch { /* no default songs */ }
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   setPlaying(false);
   time = HOLD_START + settings.seconds * .3;

@@ -1,6 +1,6 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
-import { beatAt, cardsAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt } from './timelines.js';
+import { beatAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, wordCutAt } from './timelines.js';
 import { cropOf, drawFrame as drawZoom } from './render.js';
 import { containBox } from './motion.js';
 import { signed } from './words.js';
@@ -557,7 +557,58 @@ function rewind(ctx, W, H, time, photos, settings) {
   ctx.restore();
 }
 
-const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind };
+function wordcut(ctx, W, H, time, photos, settings) {
+  const h = Math.min(H, Math.round(W * settings.frame)), y = Math.round((H - h) / 2);
+  const at = wordCutAt(time, photos.length, settings);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y, W, h);
+  ctx.clip();
+  picture(ctx, photos[at.photo], 0, y, W, h, at.big ? 1 + at.since * .04 : 1, settings);
+  shadow(ctx, W * .014, 'rgba(0,0,0,.75)');
+  write(ctx, at.word, W / 2, y + h / 2, W * (at.big ? .12 : .062), W * .86, { weight: at.big ? 700 : 400 });
+  ctx.restore();
+}
+
+// Where each print of a collage page sits: x, y and width, as shares of the picture.
+const SLOTS = [
+  [.19, .2, .32], [.5, .18, .32], [.81, .21, .32], [.19, .8, .32], [.5, .82, .32], [.81, .79, .32],
+  [.3, .38, .42], [.71, .36, .42], [.33, .66, .44], [.67, .63, .5],
+];
+
+function collage(ctx, W, H, time, photos, settings) {
+  const h = Math.min(H, Math.round(W * settings.shape)), y = Math.round((H - h) / 2);
+  const at = collageAt(time, photos.length, settings);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y, W, h);
+  ctx.clip();
+  picture(ctx, photos[at.photo], 0, y, W, h, 1 + at.since * .012, settings);
+  for (const print of at.prints) {
+    const photo = photos[print.photo], [x, top, share] = SLOTS[print.slot], width = W * share, tallest = h * .48;
+    const [w, tall] = settings.fit === 'fill' ? [width, Math.min(tallest, width * .8)] : containBox(photo.w, photo.h, width, tallest);
+    const pop = 1 + .18 * Math.max(0, 1 - print.age / .12);
+    ctx.save();
+    ctx.translate(W * (x + (random(print.photo + 3) - .5) * .05), y + h * (top + (random(print.photo + 9) - .5) * .05));
+    ctx.scale(pop, pop);
+    shadow(ctx, W * .025, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(-w / 2, -tall / 2, w, tall);
+    ctx.shadowColor = 'transparent';
+    cover(ctx, photo, -w / 2, -tall / 2, w, tall);
+    ctx.restore();
+  }
+  grade(ctx, W, y, h, 'rgba(255,135,40,.3)');
+  shadow(ctx, W * .012, 'rgba(0,0,0,.9)');
+  ctx.font = `italic ${W * .046}px "Segoe Print", "Bradley Hand", "Segoe Script", cursive`;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(settings.caption, W / 2, y + h / 2, W * .9);
+  ctx.restore();
+}
+
+const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage };
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
   const draw = TEMPLATES[settings.template];

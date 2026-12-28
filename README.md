@@ -8,7 +8,7 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 
 ## Features
 
-- Eight templates: zoom out, Polaroid drop, beat cuts, magazine, Remember (title card and rolling credits), Goodbye (prints, blur burst and film strip) The End (lettered title and film credits) and Rewind (month countdown and side credits)
+- Ten templates: zoom out, Polaroid drop, beat cuts, magazine, Remember (title card and rolling credits), Goodbye (prints, blur burst and film strip), The End (lettered title and film credits), Rewind (month countdown and side credits), Word cuts (one word on each cut) and Collage (photos pop into a collage)
 - Each template keeps its own song, and can ship with a default one (see `public/tracks/README.md`)
 - Shows photos whole or filling the screen, and suggests how many to add
 - Finds an empty patch (sky, fog, water) in each photo for the tile, and lets you move it

@@ -31,11 +31,18 @@ export async function loadPhotos() {
   } catch { return []; }
 }
 
+// What to store, or null to leave storage alone. Samples show when nothing was read, which
+// can also mean the read was too slow, so they must never replace what is saved.
+export function rowsToSave(photos) {
+  return photos.some(p => p.sample) ? null : photos.map(({ blob, spot, shift }) => ({ blob, spot, shift }));
+}
+
 let timer;
 export function savePhotos(photos) {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const rows = photos.filter(p => !p.sample).map(({ blob, spot, shift }) => ({ blob, spot, shift }));
+    const rows = rowsToSave(photos);
+    if (!rows) return;
     database('readwrite', s => s.put(rows, 'photos')).catch(() => {});
   }, 400);
 }
