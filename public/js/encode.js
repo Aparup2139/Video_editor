@@ -5,8 +5,10 @@ import { FPS } from './motion.js';
 import { drawFrame } from './templates.js';
 import { lengthOf, timed } from './timelines.js';
 import { RATE, renderTrack } from './audio.js';
+import { BITRATE, createQuality } from './quality.js';
 
-const WIDTH = 1080, HEIGHT = 1920, BITRATE = 14e6;
+const WIDTH = 1080, HEIGHT = 1920;
+const KEYFRAME = 5 * FPS; // frames between the ones a player can jump to
 
 // Returns { blob, ext, sound }. `onProgress` is called with 0 to 1.
 // `track` is { buffer, start } for a video with a song.
@@ -17,17 +19,26 @@ export async function makeVideo(photos, settings, onProgress = () => {}, track =
   const ctx = canvas.getContext('2d', { alpha: false });
   const draw = time => drawFrame(ctx, WIDTH, HEIGHT, time, photos, settings);
   const length = lengthOf(photos.length, timed(photos, settings));
-  const config = await h264Config();
   const music = track && await renderTrack(track.buffer, track.start, length);
+  const steady = await h264Config({ bitrateMode: 'quantizer' });
+  if (steady) {
+    try { return await encodeMp4(canvas, draw, length, steady, onProgress, music); } catch (error) { console.warn('Trying again with a fixed bitrate', error); }
+  }
+  const config = await h264Config({ bitrate: BITRATE });
   return config ? encodeMp4(canvas, draw, length, config, onProgress, music) : record(canvas, draw, length, onProgress, music);
 }
 
-async function h264Config() {
+// The best H.264 encoder here that takes `rate`: a fixed quality or a bitrate.
+async function h264Config(rate) {
   if (!('VideoEncoder' in window)) return null;
   for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
     for (const hardwareAcceleration of ['no-preference', 'prefer-software']) {
-      const config = { codec, width: WIDTH, height: HEIGHT, bitrate: BITRATE, framerate: FPS, hardwareAcceleration, avc: { format: 'avc' } };
-      try { if ((await VideoEncoder.isConfigSupported(config)).supported) return config; } catch { /* try the next one */ }
+      const config = { codec, width: WIDTH, height: HEIGHT, framerate: FPS, hardwareAcceleration, avc: { format: 'avc' }, ...rate };
+      // A browser that does not know the setting drops it, and would use a bitrate of its own choosing.
+      try {
+        const { supported, config: read } = await VideoEncoder.isConfigSupported(config);
+        if (supported && (!rate.bitrateMode || read.bitrateMode === rate.bitrateMode)) return config;
+      } catch { /* try the next one */ }
     }
   }
   return null;
@@ -85,7 +96,14 @@ async function encodeMp4(canvas, draw, length, config, onProgress, music) {
     fastStart: 'in-memory',
   });
   let failure = null;
-  const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failure = e; } });
+  const quality = config.bitrateMode === 'quantizer' ? createQuality() : null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      quality?.spent(chunk.byteLength, 1 / FPS);
+      muxer.addVideoChunk(chunk, meta);
+    },
+    error: e => { failure = e; },
+  });
   encoder.configure(config);
 
   const frames = Math.round(length * FPS);
@@ -94,7 +112,7 @@ async function encodeMp4(canvas, draw, length, config, onProgress, music) {
     if (failure) throw failure;
     draw(i / FPS);
     const frame = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-    encoder.encode(frame, { keyFrame: i % 60 === 0 });
+    encoder.encode(frame, { keyFrame: i % KEYFRAME === 0, ...(quality && { avc: { quantizer: quality.next() } }) });
     frame.close();
     onProgress(i / frames);
     while (encoder.encodeQueueSize > 4 && !failure) await roomIn(encoder);
