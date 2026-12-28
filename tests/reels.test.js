@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { detectBeats } from '../public/js/beats.js';
 import { DEFAULTS } from '../public/js/motion.js';
 import { moveItem } from '../public/js/order.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
+import { STARTERS } from '../public/js/samples.js';
 import { collageAt, lengthOf, photosNeeded, songStart, wordCutAt } from '../public/js/timelines.js';
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
@@ -124,4 +125,8 @@ test('the page has a control for every setting', () => {
 test('dragging a photo moves it and keeps the rest in order', () => {
   assert.deepEqual(moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
   assert.deepEqual(moveItem(['a', 'b'], 0, -1), ['a', 'b']);
+});
+
+test('every sample photo exists', () => {
+  for (const name of STARTERS) assert.ok(existsSync(new URL(`../public/photos/${name}`, import.meta.url)), name);
 });

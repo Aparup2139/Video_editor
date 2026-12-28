@@ -8,57 +8,83 @@
 <meta property="og:title" content="Recap Reel">
 <meta property="og:description" content="Turn your photos into reels with templates and music. Free, open source, and your photos never leave your device.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#2a62b0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f2747" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#86cdfb">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/anybody-title.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Less motion for visitors whose system asks for it, until they choose for themselves.
+{
+  let choice = null;
+  try { choice = localStorage.getItem('recap-motion'); } catch { /* not remembered */ }
+  document.documentElement.classList.toggle('calm', choice ? choice === 'calm' : matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+</script>
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
 <main>
+<header class="hero" id="top">
+  <div class="pin">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <h1>Recap Reel</h1>
+    <div class="intro">
+      <p>Add your photos, pick a template, and save the video. Your photos never leave this device.</p>
+      <div class="row"><button class="primary" id="heroAdd">Add photos</button><a class="button" href="#looks">See the templates</a></div>
+      <p class="byline">by <a href="https://github.com/Aparup2139">Aparup</a>, Avash</p>
+    </div>
+    <div class="motion"><button id="spin" hidden>Pause</button><button id="motion"></button></div>
+  </div>
+</header>
+
+<section class="looks" id="looks">
+  <div class="title-row">
+    <h2 data-stretch>Pick a template</h2>
+    <div class="arrows"><button id="prevLook" aria-label="Previous template">←</button><button id="nextLook" aria-label="Next template">→</button></div>
+  </div>
+  <div id="picker" class="picker"></div>
+    <select id="template" hidden>
+      <option value="goodbye" data-note="Prints, blur and film">Goodbye</option>
+      <option value="theend" data-note="Lettered title, film credits">The End</option>
+      <option value="polaroid" data-note="Prints drop onto a table">Polaroid drop</option>
+      <option value="zoom" data-note="Each photo shrinks into the next">Zoom out</option>
+      <option value="remember" data-note="Big title, rolling credits">Remember</option>
+      <option value="magazine" data-note="Pages with headlines">Magazine</option>
+      <option value="beat" data-note="Hard cuts on the beat">Beat cuts</option>
+      <option value="rewind" data-note="Months count back">Rewind</option>
+      <option value="wordcut" data-note="One word on each cut">Word cuts</option>
+      <option value="collage" data-note="Photos pop into a collage">Collage</option>
+    </select>
+</section>
+
+<div class="studio" id="studio">
 <section class="stage" aria-label="Preview">
-  <canvas id="view" width="540" height="960" role="img" aria-label="Preview of the reel"></canvas>
+  <div class="rig">
+    <div class="phone" id="phone">
+      <div class="front"><canvas id="view" width="540" height="960" role="img" aria-label="Preview of the reel"></canvas></div>
+      <div class="back"><video id="result" controls playsinline></video></div>
+    </div>
+  </div>
   <canvas id="peek" width="216" height="384" aria-hidden="true"></canvas>
   <div class="player">
     <button id="play">Pause</button>
     <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the reel">
     <span id="clock">0.0s</span>
   </div>
-  <button class="primary" id="make">Make the video</button>
-  <progress id="progress" max="1" value="0" hidden></progress>
-  <p id="status" role="status"></p>
   <div id="done" hidden>
     <a class="button primary" id="save">Save MP4</a>
     <button id="share" hidden>Share</button>
-    <video id="result" controls playsinline></video>
+    <button id="flip">Turn the phone back</button>
   </div>
+  <button class="primary" id="make">Make the video</button>
+  <progress id="progress" max="1" value="0" hidden></progress>
+  <p id="status" role="status"></p>
 </section>
 
-<section>
-  <h1>Recap Reel</h1>
-  <p class="byline">by <a href="https://github.com/Aparup2139">Aparup</a></p>
-  <p class="lead">Add your photos, pick a template, and save the video. Your photos never leave this device.</p>
-
-  <div class="card">
-    <h2>Template</h2>
-    <div id="picker" class="picker"></div>
-    <select id="template" hidden>
-      <option value="zoom" data-note="Each photo shrinks into the next">Zoom out</option>
-      <option value="polaroid" data-note="Prints drop onto a table">Polaroid drop</option>
-      <option value="beat" data-note="Hard cuts on the beat">Beat cuts</option>
-      <option value="magazine" data-note="Pages with headlines">Magazine</option>
-      <option value="remember" data-note="Big title, rolling credits">Remember</option>
-      <option value="goodbye" data-note="Prints, blur and film">Goodbye</option>
-      <option value="theend" data-note="Lettered title, film credits">The End</option>
-      <option value="rewind" data-note="Months count back">Rewind</option>
-      <option value="wordcut" data-note="One word on each cut">Word cuts</option>
-      <option value="collage" data-note="Photos pop into a collage">Collage</option>
-    </select>
-  </div>
-
-  <div class="card" id="drop">
-    <h2>Photos</h2>
+<div class="panels">
+  <section class="panel" id="drop">
+    <h2 data-stretch>Photos</h2>
     <p id="count"></p>
     <p id="tip"></p>
     <div id="strip"></div>
@@ -69,18 +95,18 @@
       <button id="remove">Remove</button>
     </div>
     <input id="file" type="file" accept="image/*" multiple hidden>
-  </div>
+  </section>
 
-  <div class="card" data-for="zoom">
+  <section class="panel" data-for="zoom">
     <h2 id="editorTitle">Where the small photo appears</h2>
     <p id="editorHelp"></p>
     <canvas id="editor" tabindex="0" aria-label="Selected photo. Tap, or use the arrow keys, to move the small photo."></canvas>
     <label id="shiftBox">Move the crop<input id="shift" type="range" min="0" max="1" step="0.01"></label>
     <div class="row"><button id="auto">Find an empty spot</button></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Music</h2>
+  <section class="panel">
+    <h2 data-stretch>Music</h2>
     <p id="songInfo"></p>
     <div class="row">
       <button class="primary" id="addSong">Add song</button>
@@ -88,10 +114,10 @@
       <button id="defaultSong" hidden>Use default song</button>
     </div>
     <input id="song" type="file" accept="audio/*,video/*" hidden>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Edit</h2>
+  <section class="panel">
+    <h2 data-stretch>Edit</h2>
     <div class="tabs">
       <button data-tab="words" aria-pressed="true">Words</button>
       <button data-tab="timing" aria-pressed="false">Timing</button>
@@ -145,9 +171,9 @@
     </div>
 
     <div class="row"><button id="reset">Reset all text and timing</button></div>
-  </div>
+  </section>
 
-  <details class="card">
+  <details class="panel">
     <summary>Posting it with a song</summary>
     <ol>
       <li>A song added here is saved inside the video. Instagram may mute or block music you do not have the rights to.</li>
@@ -155,9 +181,10 @@
       <li>If cuts miss the beat, move “Song speed” or “Seconds per photo”, then save again.</li>
     </ol>
   </details>
-</section>
+</div>
+</div>
 </main>
-<footer>Made by Aparup · <a href="https://github.com/Aparup2139/Video_editor">Source code on GitHub</a></footer>
+<footer>Made by Aparup ft Avash · <a href="https://github.com/Aparup2139/Video_editor">Source code on GitHub</a></footer>
 <noscript><p class="noscript">This tool needs JavaScript.</p></noscript>
 </body>
 </html>

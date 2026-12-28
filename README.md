@@ -53,10 +53,16 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/audio.js` | Plays the song with the preview and cuts it for the export |
 | `public/js/encode.js` | Encodes the frames to a video file |
 | `public/js/storage.js` | Remembers photos and settings on the device |
-| `public/js/samples.js` | The drawn scenes shown before you add photos |
+| `public/js/samples.js` | The sample photos shown before you add your own (see `public/photos/README.md`) |
 | `public/js/main.js` | The page's controls |
+| `public/js/scene.js` | The 3D drum of photos behind the title, in plain WebGL2 |
+| `public/js/effects.js` | The leaning phone, template carousel and stretching headings |
 
 The preview and the export both use `drawFrame` from `templates.js`, so what you see is what you save.
+
+### How the page moves
+
+The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours are the variables at the top of `style.css`, and the title's two blues are in `scene.js`. All of it is decoration. Visitors whose system asks for reduced motion get a slowly turning drum and nothing else, until they press "Turn on all animation". The drum can be paused, and browsers without WebGL2 get a plain title.
 
 ### How the zoom works
 
@@ -81,8 +87,9 @@ Issues and pull requests are welcome. Please keep it free of a build step and of
 
 - The effect is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
+- [Anybody](https://github.com/Etcetera-Type-Co/Anybody) by The Anybody Project Authors, SIL Open Font License 1.1, in `public/fonts`. `anybody-title.woff2` is a cut-down copy with only the title's letters
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). This does not cover the sample photos or songs.
