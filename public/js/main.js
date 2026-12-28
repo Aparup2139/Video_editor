@@ -15,7 +15,7 @@ import { samplePhotos } from './samples.js';
 import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
 import { createScene } from './scene.js';
-import { accentRgb, startCoverflow, startEffects, startPhone, still, takeHue } from './effects.js';
+import { startCoverflow, startEffects, startPhone, still } from './effects.js';
 
 const $ = id => document.getElementById(id);
 const WHOLE = { cx: .5, cy: .5, size: 1 };
@@ -40,7 +40,6 @@ const say = text => { $('status').textContent = text; };
 function paint() {
   const view = $('view');
   drawFrame(view.getContext('2d'), view.width, view.height, time, photos, settings);
-  $('glow').getContext('2d').drawImage(view, 0, 0, 18, 32);
   if (document.body.classList.contains('editing')) $('peek').getContext('2d').drawImage(view, 0, 0, $('peek').width, $('peek').height);
   $('seek').value = time / total();
   $('clock').textContent = time.toFixed(1) + 's';
@@ -83,7 +82,6 @@ const watcher = new IntersectionObserver(entries => {
 let scene = null;      // the 3D drum, once it has loaded
 let hovered = null;    // the template card under the pointer
 let hoveredSince = 0;
-let hueTaken = 0;
 
 // The drum rests while it is out of sight, and while a video is being made.
 const runScene = () => scene?.run(onScreen.has($('scene')) && !busy);
@@ -96,16 +94,6 @@ function decorate(now) {
     if (picked && playing) drawCard(picked, time);
     if (hovered && hovered !== picked) drawCard(hovered, (now - hoveredSince) / 1000);
   }
-  if (now - hueTaken > 1100 && (onScreen.has($('view')) || onScreen.has($('picker')))) {
-    hueTaken = now;
-    lightPage();
-  }
-}
-
-// Page colours follow whatever the reel is showing.
-function lightPage() {
-  if (!onScreen.has($('view'))) paint();
-  takeHue($('view'), hue => scene?.setSide(accentRgb(hue)));
 }
 
 // A photo as a card for the drum: small, and never extremely wide or tall.
@@ -689,7 +677,6 @@ createScene($('scene'), { still }).then(made => {
   addEventListener('scroll', dive, { passive: true });
   dive();
   fillDrum();
-  lightPage();
   runScene();
 }).catch(error => console.warn('The 3D title could not start', error));
 document.fonts.load('400 40px Inter').then(() => { pictured = []; drawPosters(); paint(); }, () => {});

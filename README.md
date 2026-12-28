@@ -56,13 +56,13 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/samples.js` | The drawn scenes shown before you add photos |
 | `public/js/main.js` | The page's controls |
 | `public/js/scene.js` | The 3D drum of photos behind the title, in plain WebGL2 |
-| `public/js/effects.js` | The leaning phone, template carousel, stretching headings and page colours |
+| `public/js/effects.js` | The leaning phone, template carousel and stretching headings |
 
 The preview and the export both use `drawFrame` from `templates.js`, so what you see is what you save.
 
 ### How the page moves
 
-The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours come from the photo on screen: `effects.js` finds its strongest hue and sets `--hue`, and every colour in `style.css` is built from that. All of it is decoration. Visitors who ask for reduced motion get a still page, and browsers without WebGL2 get a plain title.
+The title sits in a drum of the visitor's own photos, drawn in WebGL2 without a library. The page colours are the variables at the top of `style.css`, and the title's two blues are in `scene.js`. All of it is decoration. Visitors who ask for reduced motion get a still page, and browsers without WebGL2 get a plain title.
 
 ### How the zoom works
 
