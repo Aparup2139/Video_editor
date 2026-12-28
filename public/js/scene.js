@@ -39,10 +39,11 @@ void main() {
   vec2 q = abs((uv - .5) * size) - size * .5 + .09;
   float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .09;
   float edge = clamp(.5 - d / fwidth(d), 0., 1.);
-  float light = gl_FrontFacing ? .72 + .34 * max(facing, 0.) : .3;
+  // Cards seen from behind are pale, as if the sky shone through them.
+  vec3 paint = gl_FrontFacing ? texel.rgb * (.78 + .26 * max(facing, 0.)) : mix(texel.rgb, vec3(.8, .92, 1.), .55);
   float rim = smoothstep(.022, .0, -d) * (gl_FrontFacing ? .35 : .15);
   float a = edge * ink.a * (1. - smoothstep(haze.x, haze.y, depth));
-  color = vec4((texel.rgb * light + rim) * a, a);
+  color = vec4(min(paint + rim, 1.) * a, a);
 }`;
 
 /* ---------- a little matrix maths, column-major ---------- */
@@ -196,7 +197,7 @@ export async function createScene(canvas, { still = false } = {}) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, strip.length / 2);
   }
 
-  let side = [.75, .4, .2], sideAim = side; // colour of the letters' thickness, set by the page's hue
+  const FACE = [.03, .25, .54], SIDE = [.42, .74, .98]; // the letters' front, and their thickness
   function draw(now = performance.now()) {
     const age = still ? 10 : (now - born) / 1000, time = still ? 0 : now / 1000;
     const aspect = width / height;
@@ -251,7 +252,7 @@ export async function createScene(canvas, { still = false } = {}) {
         for (let s = SLICES; s >= 0; s--) {
           const shade = 1 - s / SLICES, front = s === 0;
           const layer = multiply(model, move(0, 0, -s * .028));
-          put(layer, [l.w, l.h], l.texture, front ? [.98, .96, .92, strength] : [side[0] * (.35 + .65 * shade), side[1] * (.35 + .65 * shade), side[2] * (.35 + .65 * shade), strength], 1);
+          put(layer, [l.w, l.h], l.texture, [...(front ? FACE : SIDE.map(v => v * (.7 + .3 * shade))), strength], 1);
         }
       } });
     });
@@ -266,7 +267,6 @@ export async function createScene(canvas, { still = false } = {}) {
     before = now;
     lookX += (aimX - lookX) * Math.min(1, step * 4);
     lookY += (aimY - lookY) * Math.min(1, step * 4);
-    side = side.map((v, i) => v + (sideAim[i] - v) * Math.min(1, step * 2));
     if (!dragging) speed += ((speed < 0 ? -.22 : .22) - speed) * Math.min(1, step * 1.4);
     spin += speed * step;
     draw(now);
@@ -279,7 +279,6 @@ export async function createScene(canvas, { still = false } = {}) {
     draw,
     // 0 at the top of the page, 1 when the hero has scrolled away.
     setDive(value) { if (!still) { speed += (value - dive) * 2.5; dive = value; } },
-    setSide(rgb) { sideAim = rgb; if (still) { side = rgb; draw(); } },
     run(wanted) {
       if (still) return;
       if (wanted && !frame) { before = performance.now(); frame = requestAnimationFrame(loop); }
