@@ -14,6 +14,8 @@ import { findEmptySpot, fitPhoto, loadPhoto } from './photos.js';
 import { samplePhotos } from './samples.js';
 import { loadPhotos, loadSettings, loadSong, savePhotos, saveSettings, saveSong } from './storage.js';
 import { makeVideo } from './encode.js';
+import { createScene } from './scene.js';
+import { accentRgb, startCoverflow, startEffects, startPhone, still, takeHue } from './effects.js';
 
 const $ = id => document.getElementById(id);
 const WHOLE = { cx: .5, cy: .5, size: 1 };
@@ -38,6 +40,7 @@ const say = text => { $('status').textContent = text; };
 function paint() {
   const view = $('view');
   drawFrame(view.getContext('2d'), view.width, view.height, time, photos, settings);
+  $('glow').getContext('2d').drawImage(view, 0, 0, 18, 32);
   if (document.body.classList.contains('editing')) $('peek').getContext('2d').drawImage(view, 0, 0, $('peek').width, $('peek').height);
   $('seek').value = time / total();
   $('clock').textContent = time.toFixed(1) + 's';
@@ -50,8 +53,9 @@ function tick(now) {
   if (playing && !busy && photos.length) {
     time += step;
     if (time >= total()) time = 0;
-    paint();
+    if (onScreen.has($('view')) || document.body.classList.contains('editing')) paint();
   }
+  if (!busy && photos.length) decorate(now);
   if (drag?.active && drag.scroll) { strip.scrollLeft += drag.scroll; aim(); }
   follow(song()?.buffer, song() ? songStart(song().offset, settings) + time : 0, playing && !busy && photos.length > 0);
   requestAnimationFrame(tick);
@@ -67,6 +71,64 @@ function jumpToSelected() {
   if (busy) return;
   time = startOf(selected, settings);
   if (!playing) paint();
+}
+
+/* ---------- the moving page around the tool ---------- */
+
+const onScreen = new Set(); // which of the watched elements can be seen
+const watcher = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) isIntersecting ? onScreen.add(target) : onScreen.delete(target);
+  runScene();
+});
+let scene = null;      // the 3D drum, once it has loaded
+let hovered = null;    // the template card under the pointer
+let hoveredSince = 0;
+let hueTaken = 0;
+
+// The drum rests while it is out of sight, and while a video is being made.
+const runScene = () => scene?.run(onScreen.has($('scene')) && !busy);
+
+function decorate(now) {
+  if (still) return;
+  // The picked card plays along with the preview, and the one under the pointer plays by itself.
+  if (onScreen.has($('picker'))) {
+    const picked = $('picker').querySelector('[aria-pressed=true]');
+    if (picked && playing) drawCard(picked, time);
+    if (hovered && hovered !== picked) drawCard(hovered, (now - hoveredSince) / 1000);
+  }
+  if (now - hueTaken > 1100 && (onScreen.has($('view')) || onScreen.has($('picker')))) {
+    hueTaken = now;
+    lightPage();
+  }
+}
+
+// Page colours follow whatever the reel is showing.
+function lightPage() {
+  if (!onScreen.has($('view'))) paint();
+  takeHue($('view'), hue => scene?.setSide(accentRgb(hue)));
+}
+
+// A photo as a card for the drum: small, and never extremely wide or tall.
+function forDrum(photo) {
+  const crop = cropOf(photo, Math.min(1.6, Math.max(.65, photo.h / photo.w)));
+  const canvas = document.createElement('canvas'), k = Math.min(1, 640 / Math.max(crop.w, crop.h));
+  canvas.width = Math.round(crop.w * k);
+  canvas.height = Math.round(crop.h * k);
+  const mip = photo.mips.findLast(m => m.width >= photo.w * k) ?? photo.mips[0], s = mip.width / photo.w;
+  canvas.getContext('2d').drawImage(mip, crop.x * s, crop.y * s, crop.w * s, crop.h * s, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// Photos and finished-looking frames of each template take turns around the drum.
+function fillDrum() {
+  if (!scene || !photos.length) return;
+  const step = Math.max(1, photos.length / 11);
+  const cards = Array.from({ length: Math.min(11, photos.length) }, (_, i) => forDrum(photos[Math.floor(i * step)]));
+  const frames = [...$('picker').children].filter(card => card.value !== 'zoom').map(card => card.querySelector('canvas'));
+  scene.setPictures(Array.from({ length: Math.max(cards.length, frames.length) * 2 }, (_, i) => {
+    const from = i % 2 ? frames : cards;
+    return from[(i >> 1) % from.length];
+  }));
 }
 
 /* ---------- drawing the controls ---------- */
@@ -106,9 +168,14 @@ function refresh() {
   $('bpmOut').textContent = settings.bpm;
   for (const [input, count] of counters) count.textContent = `${input.value.length}/${input.maxLength}`;
   for (const card of $('picker').children) {
-    card.setAttribute('aria-pressed', card.value === settings.template);
+    const picked = card.value === settings.template, was = card.getAttribute('aria-pressed') === 'true';
+    card.setAttribute('aria-pressed', picked);
     card.disabled = busy;
+    if (picked && !was) coverflow.centre(card);
+    if (!picked && was && photos.length) drawCard(card);
   }
+  $('prevLook').disabled = $('nextLook').disabled = $('heroAdd').disabled = busy;
+  runScene();
   drawPosters();
 
   // Show only the controls the picked template uses.
@@ -131,26 +198,49 @@ for (const option of $('template').options) {
   const card = document.createElement('button');
   card.value = option.value;
   const canvas = document.createElement('canvas'), note = document.createElement('small');
-  canvas.width = 135;
-  canvas.height = 240;
+  const face = document.createElement('span'), name = document.createElement('strong');
+  canvas.width = 270;
+  canvas.height = 480;
+  face.className = 'face';
+  name.textContent = option.textContent;
   note.textContent = option.dataset.note;
-  card.append(canvas, option.textContent, note);
+  face.append(canvas, name, note);
+  card.append(face);
   card.onclick = () => {
     $('template').value = option.value;
     $('template').dispatchEvent(new Event('input'));
   };
+  card.onpointerenter = e => { if (e.pointerType === 'mouse') { hovered = card; hoveredSince = performance.now(); } };
+  card.onpointerleave = () => {
+    if (hovered !== card) return;
+    hovered = null;
+    if (photos.length) drawCard(card);
+  };
   $('picker').append(card);
 }
+const coverflow = startCoverflow($('picker'));
+
+// One template card at `at` seconds, or at the moment that shows it best.
+function drawCard(card, at = null) {
+  const look = { ...settings, template: card.value }, canvas = card.querySelector('canvas');
+  const moment = at === null ? textMoment(POSTERS[card.value] ?? 'left', photos.length, look) : at % lengthOf(photos.length, look);
+  drawFrame(canvas.getContext('2d'), canvas.width, canvas.height, moment, photos, look);
+}
+
+// The arrows pick the template beside this one.
+const stepLook = by => {
+  const cards = [...$('picker').children], now = cards.findIndex(card => card.value === settings.template);
+  cards[(now + by + cards.length) % cards.length].click();
+};
+$('prevLook').onclick = () => stepLook(-1);
+$('nextLook').onclick = () => stepLook(1);
 
 // Redrawn only when the photos change, not on every edit.
 function drawPosters() {
   if (!photos.length || (photos.length === pictured.length && photos.every((p, i) => p === pictured[i]))) return;
   pictured = [...photos];
-  for (const card of $('picker').children) {
-    const look = { ...settings, template: card.value };
-    const canvas = card.querySelector('canvas');
-    drawFrame(canvas.getContext('2d'), canvas.width, canvas.height, textMoment(POSTERS[card.value] ?? 'left', photos.length, look), photos, look);
-  }
+  for (const card of $('picker').children) drawCard(card);
+  fillDrum();
 }
 
 /* ---------- edit tabs and text boxes ---------- */
@@ -235,7 +325,16 @@ function drawEditor() {
 
 /* ---------- changes ---------- */
 
+function turnPhone(toVideo) {
+  $('phone').classList.toggle('flipped', toVideo);
+  $('phone').parentElement.parentElement.classList.toggle('showing', toVideo);
+  $('phone').querySelector('.back').inert = !toVideo;
+  $('flip').textContent = toVideo ? 'Turn the phone back' : 'Show the finished video';
+  if (toVideo) setPlaying(false); else $('result').pause();
+}
+
 function forgetVideo() {
+  turnPhone(false);
   if ($('save').href) URL.revokeObjectURL($('save').href);
   file = null;
   $('done').hidden = true;
@@ -403,6 +502,8 @@ $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = e => { setPlaying(false); time = e.target.value * total(); paint(); };
 
 $('add').onclick = () => $('file').click();
+$('heroAdd').onclick = () => { $('file').click(); $('file').addEventListener('change', () => $('studio').scrollIntoView({ behavior: still ? 'instant' : 'smooth' }), { once: true }); };
+$('flip').onclick = () => turnPhone(!$('phone').classList.contains('flipped'));
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('earlier').onclick = () => movePhoto(-1);
 $('later').onclick = () => movePhoto(1);
@@ -506,11 +607,15 @@ $('make').onclick = async () => {
   refresh();
   $('progress').value = 0;
   $('progress').hidden = false;
+  $('phone').classList.add('making');
   say('Making the video. Keep this tab open.');
   try {
     await document.fonts.load('400 40px Inter').catch(() => {});
     const track = song() && { buffer: song().buffer, start: songStart(song().offset, settings) };
-    const { blob, ext, sound } = await makeVideo(photos, settings, value => { $('progress').value = value; }, track);
+    const { blob, ext, sound } = await makeVideo(photos, settings, value => {
+      $('progress').value = value;
+      $('phone').style.setProperty('--made', value);
+    }, track);
     file = new File([blob], `recap-reel.${ext}`, { type: blob.type });
     const url = URL.createObjectURL(file);
     $('save').href = $('result').src = url;
@@ -518,6 +623,7 @@ $('make').onclick = async () => {
     $('save').textContent = `Save ${ext.toUpperCase()}`;
     $('share').hidden = !navigator.canShare?.({ files: [file] });
     $('done').hidden = false;
+    turnPhone(true);
     say(`Done: 1080 × 1920, ${(blob.size / 1e6).toFixed(1)} MB.`
       + (sound === 'opus' ? ' This browser can only make Opus sound, which Instagram may refuse. Chrome or Edge on Windows or Mac makes AAC.' : '')
       + (track && !sound ? ' This browser could not add the song.' : '')
@@ -527,6 +633,7 @@ $('make').onclick = async () => {
     say('This browser could not make the video. Open this page in Chrome or Edge on a computer and try again.');
   }
   busy = false;
+  $('phone').classList.remove('making');
   $('progress').hidden = true;
   refresh();
 };
@@ -539,6 +646,9 @@ $('share').onclick = () => navigator.share({ files: [file] }).catch(error => {
 
 // Controls stay locked until everything is read: a change made halfway would save only the photos read so far.
 busy = true;
+startEffects();
+startPhone($('phone'));
+for (const id of ['scene', 'picker', 'view']) watcher.observe($(id));
 refresh();
 say('Reading your photos…');
 const stored = await loadPhotos();
@@ -546,6 +656,7 @@ for (const { blob, spot, shift } of stored) {
   try { photos.push(await loadPhoto(blob, settings, { spot, shift }, stored.length)); } catch { /* skip what no longer opens */ }
 }
 if (!photos.length) photos = samplePhotos(settings);
+selected = Math.min(1, photos.length - 1); // the first photo has no tile to place
 for (const { value } of $('template').options) {
   const saved = chosen[value] = await loadSong(value);
   if (!saved?.blob) continue;
@@ -562,5 +673,24 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
 refresh();
 paint();
 requestAnimationFrame(now => { last = now; tick(now); });
+
+createScene($('scene'), { still }).then(made => {
+  if (!made) return;
+  scene = made;
+  document.body.classList.add('has-scene');
+  const dive = () => {
+    const depth = Math.min(1, Math.max(0, scrollY / Math.max(1, $('top').offsetHeight - innerHeight)));
+    scene.setDive(depth);
+    if (still) return;
+    const intro = document.querySelector('.intro'), shown = Math.max(0, 1 - depth * 3.2);
+    intro.style.opacity = shown;
+    intro.style.visibility = shown ? '' : 'hidden';
+  };
+  addEventListener('scroll', dive, { passive: true });
+  dive();
+  fillDrum();
+  lightPage();
+  runScene();
+}).catch(error => console.warn('The 3D title could not start', error));
 document.fonts.load('400 40px Inter').then(() => { pictured = []; drawPosters(); paint(); }, () => {});
 loadDefault();
