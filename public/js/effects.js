@@ -115,6 +115,7 @@ export function startCoverflow(picker) {
   const pose = () => {
     const middle = picker.scrollLeft + picker.clientWidth / 2;
     for (const card of picker.children) {
+      if (card.hidden) continue;
       const d = (card.offsetLeft + card.offsetWidth / 2 - middle) / card.offsetWidth, far = Math.min(4, Math.abs(d));
       const near = Math.max(0, 1 - far), side = Math.max(-1, Math.min(1, d));
       card.style.zIndex = 20 - Math.round(far * 4);
@@ -130,6 +131,7 @@ export function startCoverflow(picker) {
   new ResizeObserver(pose).observe(picker);
   pose();
   return {
+    pose,
     // Brings a card to the middle without moving the page up or down.
     centre(card, smooth = true) {
       picker.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - picker.clientWidth / 2, behavior: smooth && !calm ? 'smooth' : 'instant' });

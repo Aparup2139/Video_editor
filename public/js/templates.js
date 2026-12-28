@@ -1,63 +1,12 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
 import { beatAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, wordCutAt } from './timelines.js';
-import { cropOf, drawFrame as drawZoom } from './render.js';
+import { drawFrame as drawZoom } from './render.js';
+import { FONT, clampUnit, cover, grade, grain, headline, picture, random, shadow, soft, whole, write } from './brush.js';
+import { drawFormat } from './viral.js';
+import { FORMATS } from './formats.js';
 import { containBox } from './motion.js';
 import { signed } from './words.js';
-
-const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
-
-// Fill a box with the photo, cropped to fit. `size` above 1 punches in from the middle.
-function cover(ctx, photo, x, y, w, h, size = 1) {
-  const crop = cropOf(photo, h / w);
-  const sw = crop.w / size, sh = crop.h / size;
-  const sx = crop.x + (crop.w - sw) / 2, sy = crop.y + (crop.h - sh) / 2;
-  let source = photo.mips[0], k = 1;
-  for (const mip of photo.mips) {
-    const scale = mip.width / photo.w;
-    if (sw * scale >= w) { source = mip; k = scale; }
-  }
-  ctx.drawImage(source, sx * k, sy * k, sw * k, sh * k, x, y, w, h);
-}
-
-// The smallest copy, stretched: a soft background that works in every browser.
-function soft(ctx, photo, x, y, w, h, shade) {
-  const small = photo.mips.at(-1), crop = cropOf(photo, h / w), k = small.width / photo.w;
-  ctx.drawImage(small, crop.x * k, crop.y * k, crop.w * k, crop.h * k, x, y, w, h);
-  ctx.fillStyle = shade;
-  ctx.fillRect(x, y, w, h);
-}
-
-// All of the photo, centred. The margin leaves room for the punch-in, so nothing is ever cut off.
-function whole(ctx, photo, x, y, w, h, size = 1) {
-  const k = Math.min(1, .9 * size);
-  const [pw, ph] = containBox(photo.w, photo.h, w * k, h * k);
-  const source = photo.mips.findLast(mip => mip.width >= pw) ?? photo.mips[0];
-  ctx.drawImage(source, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph);
-}
-
-// One photo in a box, whole or filling it, as the settings ask.
-function picture(ctx, photo, x, y, w, h, size, { fit }) {
-  if (fit === 'fill') return cover(ctx, photo, x, y, w, h, size);
-  soft(ctx, photo, x, y, w, h, 'rgba(0,0,0,.45)');
-  whole(ctx, photo, x, y, w, h, size);
-}
-
-// One line of text, shrunk to fit `max`.
-function write(ctx, text, x, y, size, max, { weight = 400, align = 'center', color = '#fff' } = {}) {
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  const width = ctx.measureText(text).width;
-  if (width > max) ctx.font = `${weight} ${size * max / width}px ${FONT}`;
-  ctx.fillText(text, x, y);
-}
-
-function shadow(ctx, blur, color = 'rgba(0,0,0,.4)') {
-  ctx.shadowColor = color;
-  ctx.shadowBlur = blur;
-}
 
 const caption = ({ left, right }) => `${left} ${right}`.trim();
 
@@ -134,36 +83,6 @@ function magazine(ctx, W, H, time, photos, settings) {
   ctx.restore();
 }
 
-// A fixed pseudo-random number from 0 to 1, so every export looks like the preview.
-const random = n => {
-  const x = Math.sin(n * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-// Warm colour and darkened edges tie different photos together.
-function grade(ctx, W, y, h, tint = 'rgba(255,135,40,.55)') {
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.fillStyle = tint;
-  ctx.fillRect(0, y, W, h);
-  ctx.globalCompositeOperation = 'source-over';
-  const edge = ctx.createRadialGradient(W / 2, y + h / 2, W * .25, W / 2, y + h / 2, Math.hypot(W, h) * .6);
-  edge.addColorStop(0, 'rgba(0,0,0,0)');
-  edge.addColorStop(1, 'rgba(0,0,0,.55)');
-  ctx.fillStyle = edge;
-  ctx.fillRect(0, y, W, h);
-}
-
-// Film grain and the odd scratch, different on every frame.
-function grain(ctx, x, y, w, h, time, color) {
-  const frame = Math.floor(time * 15);
-  ctx.fillStyle = color;
-  for (let i = 0; i < 700; i++) {
-    const size = 1 + random(frame + i * 3) * w * .003;
-    ctx.fillRect(x + random(frame * 7 + i) * w, y + random(frame * 13 + i + .5) * h, size, size);
-  }
-  ctx.fillRect(x + random(frame + 5) * w, y, w * .0012, h);
-}
-
 // Shift strips of what is already drawn sideways, like a torn video signal.
 function tear(ctx, W, y, h, time) {
   const frame = Math.floor(time * 24);
@@ -171,17 +90,6 @@ function tear(ctx, W, y, h, time) {
     const top = Math.round(y + random(frame + i) * h * .9), tall = Math.round(h * (.01 + random(frame + i + 9) * .07));
     ctx.drawImage(ctx.canvas, 0, top, W, tall, (random(frame + i + 21) - .5) * W * .18, top, W, tall);
   }
-}
-
-// A tall, narrow headline that drops into place.
-function headline(ctx, text, W, y, size, color, landed) {
-  if (!text) return;
-  ctx.save();
-  ctx.translate(W / 2, y);
-  const pop = 1 + (1 - landed) * .25;
-  ctx.scale(.74 * pop, 1.35 * pop);
-  write(ctx, text, 0, 0, size, W * .9 / .74, { weight: 700, color });
-  ctx.restore();
 }
 
 // The first `share` of the letters, and how freshly the latest one arrived.
@@ -243,8 +151,6 @@ function remember(ctx, W, H, time, photos, settings) {
   }
   ctx.restore();
 }
-
-const clampUnit = v => Math.min(1, Math.max(0, v));
 
 // A small tilted print on a dark table.
 function print(ctx, W, y, h, photo, at, { fit }) {
@@ -611,7 +517,7 @@ function collage(ctx, W, H, time, photos, settings) {
 const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage };
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
-  const draw = TEMPLATES[settings.template];
+  const draw = FORMATS[settings.template] ? drawFormat : TEMPLATES[settings.template];
   if (!draw || !photos.length) return drawZoom(ctx, W, H, time, photos, settings);
   ctx.save();
   ctx.imageSmoothingEnabled = true;

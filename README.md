@@ -1,6 +1,6 @@
 # Yaadreel
 
-Turn your photos into reels, with eight templates and music timed to the beat. *Yaad* means memory in Hindi.
+Turn your photos into reels, with ten photo templates, thirty viral formats, and music timed to the beat. *Yaad* means memory in Hindi.
 
 ![The Zoom out template: a sunset shrinks into a blue sky, which shrinks into fog, then into a starry night](docs/demo.gif)
 
@@ -9,6 +9,7 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 ## Features
 
 - Ten templates: zoom out, Polaroid drop, beat cuts, magazine, Remember (title card and rolling credits), Goodbye (prints, blur burst and film strip), The End (lettered title and film credits), Rewind (month countdown and side credits), Word cuts (one word on each cut) and Collage (photos pop into a collage)
+- Thirty viral Reel formats, from POV and Guess the price to Photo in a photo, each with its own look, sample words and sample reel (see [Viral formats](#viral-formats))
 - Each template keeps its own song, and can ship with a default one (see `public/tracks/README.md`)
 - Shows photos whole or filling the screen, and suggests how many to add
 - Finds an empty patch (sky, fog, water) in each photo for the tile, and lets you move it
@@ -17,6 +18,52 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 - 4:3, 4:5 and full-screen 9:16 frames
 - Adjustable text, timing and tile size
 - Remembers your photos and settings in your own browser
+
+## Viral formats
+
+Every card in the picker is a working sample: hover over it, or pick it to play it full size. The formats are made from photos, so the ones creators usually film, such as skits and street interviews, use one still for each line.
+
+### Viral formats
+
+| Format | What it does | Photos |
+| --- | --- | --- |
+| POV | One line, then the reaction | 2 to 6 |
+| Two-sided skit | You play both people | depends on the words |
+| Breaking news | A headline, then both sides | depends on the words |
+| Day 1, Day 2… | Same shot, new number | depends on the words |
+| Before and after | Wipe to the result | 3 to 7 |
+| Micro-lesson | One idea, built up line by line | 1 to 3 |
+| This vs that | Two photos, one winner | depends on the words |
+| Shock number | Big numbers count up | depends on the words |
+| Cliffhanger | Blurred until the end | 1 to 3 |
+| Guess the price | The tag spins, then stops | depends on the words |
+| Wait for it | A countdown to the payoff | 2 to 5 |
+| Faceless list | Big numbers, moving captions | depends on the words |
+| Wrong vs right | Side by side, marked | depends on the words |
+| Silent day | Slow shots and a clock | 4 to 10 |
+| Endless loop | The end is the beginning | 4 to 9 |
+| React to a post | You, in front of the photo | depends on the words |
+| Street interview | Best answer first | depends on the words |
+| 3 levels | Easy, medium, impossible | depends on the words |
+
+### Trending, December 2026
+
+| Format | What it does | Photos |
+| --- | --- | --- |
+| Twelve random days | “I haven’t done much this year” | 12 |
+| Photo in a photo | Fall into the next one, forever | 8 to 12 |
+| Losing our baby faces | Oldest photo to newest | 8 to 15 |
+| Slow-motion moment | Everything drifts but you | 2 to 5 |
+| Leaving behind | Each one gets crossed out | 1 to 4 |
+| Vision vs reality | The pin board, then the truth | depends on the words |
+| Game mission | Your errands as a video game | depends on the words |
+| Copy the pose | A pose lands, you copy it | depends on the words |
+| What languages? | Each one walks in on the beat | depends on the words |
+| Like I’m not busy | One walk, one long list | 1 to 2 |
+| A study I made up | Very serious science | 1 to 3 |
+| Where did it go? | Tap, tap, tap, receipt | depends on the words |
+
+To add one, describe its words and shots in `public/js/formats.js`, then draw it in `public/js/viral.js` under the same name. The card, text boxes and photo tip appear by themselves, and `npm test` checks the rest. `sample` picks which starter photos it shows.
 
 ## Run it locally
 
@@ -48,6 +95,9 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/render.js` | Draws one frame of the zoom-out template |
 | `public/js/timelines.js` | The timing of each template. No DOM, covered by tests |
 | `public/js/templates.js` | Draws one frame of whichever template is picked |
+| `public/js/formats.js` | The viral formats: their words, photos and timing. No DOM, covered by tests |
+| `public/js/viral.js` | Draws one frame of a viral format |
+| `public/js/brush.js` | Drawing helpers shared by every template |
 | `public/js/photos.js` | Loads images and finds the empty spot |
 | `public/js/beats.js` | Finds the tempo and first beat of a song. No DOM, covered by tests |
 | `public/js/audio.js` | Plays the song with the preview and cuts it for the export |

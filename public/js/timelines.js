@@ -1,6 +1,7 @@
 // The timing of each template. Pure maths, no DOM, so it can be tested in Node.
 
 import { HOLD_END, HOLD_START, clamp, duration } from './motion.js';
+import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
 const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage']; // templates that change photo on each beat
@@ -8,7 +9,8 @@ const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'co
 const wordStep = settings => .5 * beatOf(settings);
 const stepOf = settings => (settings.template === 'wordcut' ? wordStep(settings)
   : BEATS.includes(settings.template) ? beatOf(settings) : settings.seconds);
-const isZoom = ({ template }) => ![...BEATS, 'polaroid', 'magazine'].includes(template);
+const isFormat = ({ template }) => template in FORMATS;
+const isZoom = ({ template }) => !(template in FORMATS) && ![...BEATS, 'polaroid', 'magazine'].includes(template);
 
 // The Remember title card, rounded to whole beats so the first photo lands on one.
 export const introOf = settings => Math.round(6 / beatOf(settings)) * beatOf(settings);
@@ -29,6 +31,7 @@ const leadOf = settings => (settings.template === 'remember' ? introOf(settings)
   : settings.template === 'rewind' ? WIND * beatOf(settings) : 0);
 
 export function lengthOf(count, settings) {
+  if (isFormat(settings)) return formatLength(count, settings);
   if (isZoom(settings)) return duration(count, settings.seconds);
   if (settings.template === 'remember') return leadOf(settings) + shotsOf(count) * beatOf(settings) + TAIL;
   if (settings.template === 'goodbye') return leadOf(settings) + cutsOf(count) * beatOf(settings) + 1.5;
@@ -40,8 +43,9 @@ export function lengthOf(count, settings) {
 }
 
 // Where the preview goes to show photo `index` arriving.
-export function startOf(index, settings) {
+export function startOf(index, settings, count = index + 1) {
   if (!index) return 0;
+  if (isFormat(settings)) return formatStart(index, count, settings);
   if (settings.template === 'collage') {
     const beat = beatOf(settings);
     return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;

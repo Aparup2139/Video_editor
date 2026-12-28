@@ -1,6 +1,7 @@
 // The text in a reel: filling in the visitor's name, and finding where each piece shows.
 
 import { HOLD_START } from './motion.js';
+import { FIELDS, FORMATS, formatMoment } from './formats.js';
 import { introOf, lengthOf } from './timelines.js';
 
 // The credits with the visitor's name in place of "your name".
@@ -12,6 +13,8 @@ export function signed(text, name) {
 export function textMoment(field, count, settings) {
   const { template, seconds, bpm } = settings, beat = 60 / bpm;
   const length = lengthOf(count, settings);
+
+  if (template in FORMATS) return FIELDS.includes(field) ? formatMoment(field, count, settings) : null;
 
   if (field === 'script') return .05;
   if (field === 'signoff') return length - .5;

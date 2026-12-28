@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { detectBeats } from '../public/js/beats.js';
+import { FIELDS, FORMATS, formatNeeds, shotAt, shotsOf } from '../public/js/formats.js';
 import { DEFAULTS } from '../public/js/motion.js';
 import { moveItem } from '../public/js/order.js';
 import { rowsToSave } from '../public/js/storage.js';
@@ -11,7 +12,7 @@ import { collageAt, lengthOf, photosNeeded, songStart, wordCutAt } from '../publ
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
 
-const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage'];
+const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', ...Object.keys(FORMATS)];
 
 // A canvas that accepts every drawing call and counts the pictures drawn.
 function canvas(drawn) {
@@ -20,6 +21,7 @@ function canvas(drawn) {
   const ctx = new Proxy({ canvas: self }, {
     get: (target, name) => (name in target ? target[name]
       : name === 'drawImage' ? () => drawn.push(1)
+      : name === 'arc' ? (x, y, radius) => assert.ok(radius >= 0, `circle of ${radius}`)
       : name === 'measureText' ? () => ({ width: 100 })
       : () => paint),
     set: (target, name, value) => { target[name] = value; return true; },
@@ -35,7 +37,7 @@ test('every template draws every moment, with one photo or many, whole or filled
   for (const template of TEMPLATES) for (const count of [1, 2, 40]) for (const fit of ['whole', 'fill']) {
     const settings = { ...DEFAULTS, template, fit }, photos = Array(count).fill(photo);
     const before = drawn.length, ctx = canvas(drawn).getContext('2d');
-    for (let time = 0; time <= lengthOf(count, settings); time += .1) drawFrame(ctx, 270, 480, time, photos, settings);
+    for (let time = 0; time <= lengthOf(count, settings); time += .05) drawFrame(ctx, 270, 480, time, photos, settings);
     assert.ok(drawn.length > before, `${template} with ${count} drew no photo`);
   }
 });
@@ -120,6 +122,7 @@ test('sample scenes never overwrite the saved photos', () => {
 test('the page has a control for every setting', () => {
   const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   for (const key of Object.keys(DEFAULTS)) assert.ok(page.includes(`id="${key}"`), key);
+  for (const key of FIELDS) assert.ok(page.includes(`id="${key}"`) && page.includes(`id="${key}Label"`), key);
 });
 
 test('dragging a photo moves it and keeps the rest in order', () => {
@@ -129,4 +132,31 @@ test('dragging a photo moves it and keeps the rest in order', () => {
 
 test('every sample photo exists', () => {
   for (const name of STARTERS) assert.ok(existsSync(new URL(`../public/photos/${name}`, import.meta.url)), name);
+});
+
+test('every viral format has a full sample: enough starter photos, a label for each text it uses, and a reel length that suits', () => {
+  assert.equal(Object.keys(FORMATS).length, 30);
+  for (const [template, format] of Object.entries(FORMATS)) {
+    const settings = { ...DEFAULTS, template }, needed = formatNeeds(settings);
+    assert.ok(Boolean(format.needs) !== Boolean(format.best), `${template} needs exactly one of needs and best`);
+    assert.ok(format.sample.every(i => i in STARTERS), `${template} samples a photo that is not there`);
+    if (needed) assert.equal(format.sample.length, needed, `${template} sample photos`);
+    for (const field of FIELDS) if (format.words[field]) assert.ok(format.labels[field], `${template} has no label for ${field}`);
+    const length = lengthOf(format.sample.length, settings);
+    assert.ok(length > 4 && length < 25, `${template} lasts ${length}`);
+  }
+});
+
+test('viral formats show every photo they ask for, cut on half beats, and survive empty words', () => {
+  for (const [template, format] of Object.entries(FORMATS)) {
+    const settings = { ...DEFAULTS, template, bpm: 128 }, count = formatNeeds(settings) ?? format.best[1];
+    const { shots, total } = shotsOf(count, settings), seen = new Set(shots.flatMap(shot => [shot.photo, shot.other, shot.you]));
+    for (let i = 0; i < count; i++) assert.ok(seen.has(i), `${template} never shows photo ${i + 1} of ${count}`);
+    for (const { from } of shots) assert.ok(Math.abs(from / (30 / 128) - Math.round(from / (30 / 128))) < 1e-6, template);
+    assert.equal(shotAt(total + 1, count, settings).index, shots.length - 1);
+    const blank = { ...settings, formats: { [template]: { head: '', lines: '', end: '' } } }, ctx = canvas([]).getContext('2d');
+    for (const n of [1, 3]) for (let time = 0; time <= lengthOf(n, blank); time += .2) {
+      drawFrame(ctx, 270, 480, time, Array(n).fill({ w: 900, h: 600, spot: [.5, .5], shift: .5, mips: [{ width: 900, height: 600 }] }), blank);
+    }
+  }
 });
