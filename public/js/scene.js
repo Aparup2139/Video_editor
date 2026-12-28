@@ -33,7 +33,9 @@ void main() {
   vec4 texel = texture(picture, uv);
   if (glyph > .5) {
     float a = texel.a * ink.a;
-    color = vec4(ink.rgb * a, a);
+    // Letter fronts (glyph 2) run from a bright blue at the top down to the ink colour.
+    vec3 tone = glyph > 1.5 ? mix(vec3(.13, .55, .98), ink.rgb, smoothstep(.12, .8, uv.y)) : ink.rgb;
+    color = vec4(tone * a, a);
     return;
   }
   vec2 q = abs((uv - .5) * size) - size * .5 + .09;
@@ -72,8 +74,9 @@ const out = t => 1 - (1 - t) ** 4;
 
 const FOV = .7, CAMERA = 11;
 const PACE = .2;                  // how fast the drum turns by itself, in radians a second
+const TRACKING = 1.005;          // room for the thickness between letters
 const CARDS = 22, SLICES = 9;     // SLICES: layers that make a letter thick
-const TITLE = ['YAAD', 'REEL'];   // one word, or two lines on a tall screen
+const TITLE = ['yaad', 'reel'];   // one word, or two lines on a tall screen
 
 // Returns null when the browser has no WebGL2: the page then keeps its plain title.
 export async function createScene(canvas, { calm = false } = {}) {
@@ -116,19 +119,19 @@ export async function createScene(canvas, { calm = false } = {}) {
 
   /* ---------- the title, one texture per letter ---------- */
 
-  await document.fonts.load('900 100px "Anybody Title"', TITLE.join('')).catch(() => {});
+  await document.fonts.load('800 100px Outfit', TITLE.join('')).catch(() => {});
   const glyphs = {};
   for (const letter of new Set(TITLE.join(''))) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), px = 256;
-    x.font = `900 ${px}px "Anybody Title", Inter, sans-serif`;
+    x.font = `800 ${px}px Outfit, Inter, sans-serif`;
     const wide = x.measureText(letter).width;
     c.width = Math.ceil(wide + 24);
-    c.height = 300;
-    x.font = `900 ${px}px "Anybody Title", Inter, sans-serif`;
+    c.height = 330;
+    x.font = `800 ${px}px Outfit, Inter, sans-serif`;
     x.textBaseline = 'alphabetic';
     x.fillStyle = '#fff';
-    x.fillText(letter, 12, 246);
-    glyphs[letter] = { texture: texture(c), advance: wide / px, w: c.width / px, h: 300 / px };
+    x.fillText(letter, 12, 240);
+    glyphs[letter] = { texture: texture(c), advance: wide / px * TRACKING, w: c.width / px, h: 330 / px };
   }
 
   // Places the letters on one line, or on two when the screen is tall. `width` is the widest line.
@@ -198,7 +201,7 @@ export async function createScene(canvas, { calm = false } = {}) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, strip.length / 2);
   }
 
-  const FACE = [.03, .25, .54], SIDE = [.42, .74, .98]; // the letters' front, and their thickness
+  const FACE = [.02, .22, .56], SIDE = [.5, .78, .99]; // the foot of the letters' front, and their thickness
   function draw(now = performance.now()) {
     const age = calm ? 10 : (now - born) / 1000, time = now / 1000;
     const aspect = width / height;
@@ -240,13 +243,13 @@ export async function createScene(canvas, { calm = false } = {}) {
     }
 
     // The title: each letter is a stack of slices, darker towards the back.
-    const fit = Math.min(across * (tall ? .88 : .76) / title.width, tall ? 2.4 : 2.9);
+    const fit = Math.min(across * (tall ? .86 : .74) / title.width, tall ? 2.4 : 2.9);
     title.letters.forEach((l, i) => {
       const enter = out(clamp((age - .25 - i * .07) / 1.5));
       const near = Math.exp(-(((l.x * fit - lookX * across * .5) / 1.7) ** 2));
       const away = smooth(.05, .62, dive), sideways = (l.x * fit) * away * 2.2;
       const model = chain(
-        move(l.x * fit + sideways, l.y * fit + (l.y || (i % 2 ? .5 : -.5)) * away * 3 + (tall ? .35 : .15), mix(-26, 0, enter) + near * .7 + away * (CAMERA + 1.5)),
+        move(l.x * fit + sideways, l.y * fit + (l.y || (i % 2 ? .5 : -.5)) * away * 3 + (tall ? .4 : .3), mix(-26, 0, enter) + near * .7 + away * (CAMERA + 1.5)),
         turnY(mix(3.4, 0, enter) + Math.sin(time * .8 - i * .45) * .2 + lookX * .3 + away * (i % 2 ? 1 : -1) * .8),
         turnX(Math.sin(time * .6 + i * .6) * .07 - lookY * .2 + away * .6),
         scale(fit, fit, fit));
@@ -255,7 +258,7 @@ export async function createScene(canvas, { calm = false } = {}) {
         for (let s = SLICES; s >= 0; s--) {
           const shade = 1 - s / SLICES, front = s === 0;
           const layer = multiply(model, move(0, 0, -s * .028));
-          put(layer, [l.w, l.h], l.texture, [...(front ? FACE : SIDE.map(v => v * (.7 + .3 * shade))), strength], 1);
+          put(layer, [l.w, l.h], l.texture, [...(front ? FACE : SIDE.map(v => v * (.7 + .3 * shade))), strength], front ? 2 : 1);
         }
       } });
     });
