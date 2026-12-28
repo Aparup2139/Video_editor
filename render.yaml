@@ -2,7 +2,7 @@
 services:
   - type: web
     runtime: static
-    name: zoom-out-reel
+    name: yaadreel
     buildCommand: "" # nothing to build
     staticPublishPath: ./public
     headers:
