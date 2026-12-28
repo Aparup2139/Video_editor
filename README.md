@@ -16,6 +16,9 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 - Saves a 1080 × 1920, 30 fps MP4 ready for Instagram, with your song or without sound
 - Finds the beat of your song and times the photo changes to it
 - 4:3, 4:5 and full-screen 9:16 frames
+- Search for templates, and suggestions that fit the number of photos you added
+- Crop, zoom and time each photo on its own
+- Your own font, text colour, highlight colour and text position for each template
 - Adjustable text, timing and tile size
 - Remembers your photos and settings in your own browser
 
@@ -63,7 +66,7 @@ Every card in the picker is a working sample: hover over it, or pick it to play 
 | A study I made up | Very serious science | 1 to 3 |
 | Where did it go? | Tap, tap, tap, receipt | depends on the words |
 
-To add one, describe its words and shots in `public/js/formats.js`, then draw it in `public/js/viral.js` under the same name. The card, text boxes and photo tip appear by themselves, and `npm test` checks the rest. `sample` picks which starter photos it shows.
+To add one, describe its words and shots in `public/js/formats.js`, then draw it in `public/js/viral.js` under the same name. The card, text boxes and photo tip appear by themselves, and `npm test` checks the rest. `sample` picks which starter photos it shows. Draw words with `say`, `write` or `put`, so that they take the visitor's font and colours. If they float over the photo, wrap their height in `moved` and add the format to `MOVES` in `public/js/style.js`; if nothing in it takes the highlight colour, add it to `NO_HIGHLIGHT`. A few search words in `public/js/find.js` help people find it.
 
 ## Run it locally
 
@@ -97,6 +100,8 @@ Any other static host works too. Serve the `public` folder over HTTPS, because b
 | `public/js/templates.js` | Draws one frame of whichever template is picked |
 | `public/js/formats.js` | The viral formats: their words, photos and timing. No DOM, covered by tests |
 | `public/js/viral.js` | Draws one frame of a viral format |
+| `public/js/style.js` | The visitor's font, colours and text position. No DOM, covered by tests |
+| `public/js/find.js` | Template search and suggestions. No DOM, covered by tests |
 | `public/js/brush.js` | Drawing helpers shared by every template |
 | `public/js/photos.js` | Loads images and finds the empty spot |
 | `public/js/beats.js` | Finds the tempo and first beat of a song. No DOM, covered by tests |

@@ -1,16 +1,23 @@
 // Draws one frame of the reel onto a 2D canvas context.
 
 import { cameraAt, clampSpot } from './motion.js';
+import { face, moved, put } from './style.js';
 
 const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
 const MAX_NESTING = 4; // tiles inside tiles inside tiles
 
-// The part of a photo that fits the frame shape. `shift` slides it along the spare side.
-export function cropOf(photo, shape) {
-  let w = photo.w, h = w * shape;
-  if (h > photo.h) { h = photo.h; w = h / shape; }
-  return { x: (photo.w - w) * photo.shift, y: (photo.h - h) * photo.shift, w, h };
+// The part of a photo that fits the frame shape. `focus` slides it across the spare room, from 0 to 1
+// each way, and `zoom` above 1 takes a smaller part.
+export function cropOf({ w: wide, h: high, focus: [x, y] = [.5, .5], zoom = 1 }, shape) {
+  let w = wide, h = w * shape;
+  if (h > high) { h = high; w = h / shape; }
+  w /= zoom;
+  h /= zoom;
+  return { x: (wide - w) * x, y: (high - h) * y, w, h };
 }
+
+// Names a photo's crop, for pictures of it that are kept.
+export const cropKey = ({ focus, zoom }) => `${focus} ${zoom}`;
 
 // The smallest copy that is still sharp when `width` of the photo fills `target` pixels, so small
 // tiles do not shimmer. `k` turns places in the photo into places in the copy.
@@ -64,20 +71,20 @@ export function drawFrame(ctx, W, H, time, photos, settings) {
   drawPhoto(ctx, photos, view.index, view, { x: 0, y, w: W, h }, settings);
 
   ctx.save();
-  ctx.fillStyle = '#fff';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,.28)';
   ctx.shadowBlur = W * .012;
-  drawText(ctx, settings.left, 'left', W * .124, y + h / 2, W);
-  drawText(ctx, settings.right, 'right', W * .842, y + h / 2, W);
+  drawText(ctx, settings.left, 'left', W * .124, moved(y + h / 2, H), W);
+  drawText(ctx, settings.right, 'right', W * .842, moved(y + h / 2, H), W);
   ctx.restore();
 }
 
 function drawText(ctx, text, align, x, y, W) {
-  const size = W * .0385, max = W * .36;
+  const max = W * .36;
+  let size = W * .0385;
   ctx.textAlign = align;
-  ctx.font = `400 ${size}px ${FONT}`;
+  ctx.font = `400 ${size}px ${face(FONT)}`;
   const width = ctx.measureText(text).width;
-  if (width > max) ctx.font = `400 ${size * max / width}px ${FONT}`;
-  ctx.fillText(text, x, y);
+  if (width > max) ctx.font = `400 ${size *= max / width}px ${face(FONT)}`;
+  put(ctx, text, x, y, size);
 }

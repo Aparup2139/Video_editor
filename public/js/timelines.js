@@ -1,6 +1,6 @@
 // The timing of each template. Pure maths, no DOM, so it can be tested in Node.
 
-import { HOLD_END, HOLD_START, clamp, duration } from './motion.js';
+import { HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
 import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
@@ -30,16 +30,34 @@ const leadOf = settings => (settings.template === 'remember' ? introOf(settings)
   : settings.template === 'theend' ? TITLE * beatOf(settings)
   : settings.template === 'rewind' ? WIND * beatOf(settings) : 0);
 
+// How much longer than usual each photo stays, as its owner set it. Every function here takes
+// settings that have been through this.
+export function timed(photos, settings) {
+  return photos.some(photo => (photo.hold ?? 1) !== 1) ? { ...settings, holds: photos.map(photo => photo.hold ?? 1) } : settings;
+}
+
+// Which photo each shot of the long cut sequences shows: round and round, ending on the last.
+const cutPhoto = (shot, shots, count, { template }) => (shot === shots - 1 ? count - 1 : (shot + (OPENS_ON_FIRST.includes(template) ? 1 : 0)) % count);
+
+// When each of `shots` begins, counted from the first, and last the moment they are over.
+function startsOf(shots, settings, photoOf = shot => shot) {
+  const step = stepOf(settings), starts = [0];
+  let steps = 0;
+  for (let shot = 0; shot < shots; shot++) starts.push((steps += settings.holds?.[photoOf(shot)] ?? 1) * step);
+  return starts;
+}
+const cutStarts = (count, shots, settings) => startsOf(shots, settings, shot => cutPhoto(shot, shots, count, settings));
+
 export function lengthOf(count, settings) {
   if (isFormat(settings)) return formatLength(count, settings);
-  if (isZoom(settings)) return duration(count, settings.seconds);
-  if (settings.template === 'remember') return leadOf(settings) + shotsOf(count) * beatOf(settings) + TAIL;
-  if (settings.template === 'goodbye') return leadOf(settings) + cutsOf(count) * beatOf(settings) + 1.5;
-  if (settings.template === 'theend') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.8;
-  if (settings.template === 'rewind') return leadOf(settings) + creditShots(count) * beatOf(settings) + 1.2;
+  if (isZoom(settings)) return duration(count, settings.seconds, settings.holds);
+  if (settings.template === 'remember') return leadOf(settings) + cutStarts(count, shotsOf(count), settings).at(-1) + TAIL;
+  if (settings.template === 'goodbye') return leadOf(settings) + cutStarts(count, cutsOf(count), settings).at(-1) + 1.5;
+  if (settings.template === 'theend') return leadOf(settings) + cutStarts(count, creditShots(count), settings).at(-1) + 1.8;
+  if (settings.template === 'rewind') return leadOf(settings) + cutStarts(count, creditShots(count), settings).at(-1) + 1.2;
   if (settings.template === 'wordcut') return wordPlan(count, settings).end + WORD_HOLD;
   if (settings.template === 'collage') return pagesOf(count) * PAGE_BEATS * beatOf(settings) + .6;
-  return count * stepOf(settings) + HOLD_END;
+  return startsOf(count, settings).at(-1) + HOLD_END;
 }
 
 // Where the preview goes to show photo `index` arriving.
@@ -54,21 +72,23 @@ export function startOf(index, settings, count = index + 1) {
     const { starts, shots } = wordPlan(index + 1, settings);
     return starts[Math.min(index, shots)];
   }
-  const arrives = isZoom(settings) ? HOLD_START + (index - 1) * settings.seconds
-    : leadOf(settings) + (index - (OPENS_ON_FIRST.includes(settings.template) ? 1 : 0)) * stepOf(settings);
+  const skipped = OPENS_ON_FIRST.includes(settings.template) ? 1 : 0;
+  const arrives = isZoom(settings) ? zoomStarts(index, settings).at(-1)
+    : leadOf(settings) + startsOf(index - skipped, settings, shot => shot + skipped).at(-1);
   return Math.max(0, arrives - .25);
 }
 
-// Which of the `count` steps `time` is in, and how long ago that step began.
-function stepAt(time, count, step) {
-  const index = clamp(Math.floor(time / step), 0, count - 1);
-  return { index, since: time - index * step };
+// Which step `time` is in, how long ago it began, and how long it lasts.
+function stepIn(time, starts) {
+  let index = starts.length - 2;
+  while (index > 0 && starts[index] > time + 1e-9) index--;
+  return { index, since: Math.max(0, time - starts[index]), length: starts[index + 1] - starts[index] };
 }
 
 // Beat cuts: a hard cut on each beat, with a short punch-in and white flash.
 export function beatAt(time, count, settings) {
   const beat = beatOf(settings);
-  const { index, since } = stepAt(time, count, beat);
+  const { index, since } = stepIn(time, startsOf(count, settings));
   const kick = Math.max(0, 1 - since / (beat * .6));
   const flash = index ? Math.max(0, 1 - since / .12) * .5 : 0;
   return { index, size: 1 + .09 * kick * kick, flash };
@@ -82,11 +102,12 @@ const scatter = n => {
 
 // Polaroid drop: the cards on the table. `landed` goes from 0 (above) to 1 (at rest),
 // dx and dy are shares of the frame, angle is in radians.
-export function cardsAt(time, count, { seconds }) {
+export function cardsAt(time, count, settings) {
+  const { seconds } = settings, starts = startsOf(count, settings);
   const fall = Math.min(.6, seconds * .5);
-  const { index } = stepAt(time, count, seconds);
+  const { index } = stepIn(time, starts);
   return Array.from({ length: index + 1 }, (_, i) => {
-    const p = i ? clamp((time - i * seconds) / fall, 0, 1) : 1;
+    const p = i ? clamp((time - starts[i]) / fall, 0, 1) : 1;
     return {
       index: i,
       landed: 1 - (1 - p) ** 3,
@@ -98,9 +119,9 @@ export function cardsAt(time, count, { seconds }) {
 }
 
 // Magazine: each page holds, then slides away over the next one.
-export function pageAt(time, count, { seconds }) {
+export function pageAt(time, count, settings) {
+  const { index, since, length: seconds } = stepIn(time, startsOf(count, settings));
   const length = Math.min(.6, seconds * .35);
-  const { index, since } = stepAt(time, count, seconds);
   const p = index < count - 1 ? clamp((since - (seconds - length)) / length, 0, 1) : 0;
   return { index, turn: p * p * (3 - 2 * p), age: clamp(since / seconds, 0, 1) };
 }
@@ -110,7 +131,7 @@ export function songStart(offset, settings) {
   if (followsSong(settings)) return 0; // its beat was counted from the start of the song
   const beat = beatOf(settings), { template, seconds } = settings;
   // How long into the video the first beat-matched moment comes.
-  const lead = template === 'polaroid' ? Math.min(.6, seconds * .5) : isZoom(settings) ? HOLD_START : 0;
+  const lead = template === 'polaroid' ? Math.min(.6, seconds * .5) : isZoom(settings) ? HOLD_START * (settings.holds?.[0] ?? 1) : 0;
   return (((offset - lead) % beat) + beat) % beat;
 }
 
@@ -122,7 +143,7 @@ export function snapSeconds(seconds, bpm) {
 
 // Remember: a title card that builds up, then a photo on every beat under rolling credits.
 export function rememberAt(time, count, settings) {
-  const intro = introOf(settings), beat = beatOf(settings);
+  const intro = introOf(settings);
   if (time < intro) {
     const u = time / intro;
     return {
@@ -134,17 +155,17 @@ export function rememberAt(time, count, settings) {
       glitch: [.42, .77, .96].some(at => u >= at && u < at + .04),
     };
   }
-  const shots = shotsOf(count);
-  const { index, since } = stepAt(time - intro, shots, beat);
+  const shots = shotsOf(count), starts = cutStarts(count, shots, settings);
+  const { index, since } = stepIn(time - intro, starts);
   const ending = index === shots - 1;
   return {
     phase: 'photos',
     shot: index,
-    photo: ending ? count - 1 : index % count,
+    photo: cutPhoto(index, shots, count, settings),
     since,
     ending,
     glitch: index % 8 === 0 && since < .1,
-    scroll: clamp((time - intro) / (shots * beat), 0, 1),
+    scroll: clamp((time - intro) / starts.at(-1), 0, 1),
   };
 }
 
@@ -162,12 +183,11 @@ export function goodbyeAt(time, count, settings) {
   }
   if (beats < OPENING) return { phase: 'film', photo: 0, age: beats - 14 };
   const shots = cutsOf(count);
-  const { index, since } = stepAt(time - leadOf(settings), shots, beat);
-  const ending = index === shots - 1;
+  const { index, since } = stepIn(time - leadOf(settings), cutStarts(count, shots, settings));
   return {
     phase: 'cuts',
     shot: index,
-    photo: ending ? count - 1 : index % count,
+    photo: cutPhoto(index, shots, count, settings),
     since,
     fade: clamp(time - (lengthOf(count, settings) - 1), 0, 1),
   };
@@ -183,12 +203,12 @@ export function theEndAt(time, count, settings) {
     return { phase: 'title', photo: 0, beats, fly: clamp((beats - 6.5) / 3.5, 0, 1), year: clamp((beats - 7) / 1.5, 0, 1), scroll: 0, fade: 0 };
   }
   const shots = creditShots(count);
-  const { index, since } = stepAt(time - leadOf(settings), shots, beat);
-  const from = 17 * beat, to = leadOf(settings) + shots * beat + 1;
+  const starts = cutStarts(count, shots, settings), { index, since } = stepIn(time - leadOf(settings), starts);
+  const from = 17 * beat, to = leadOf(settings) + starts.at(-1) + 1;
   return {
     phase: 'cuts',
     shot: index,
-    photo: index === shots - 1 ? count - 1 : (index + 1) % count,
+    photo: cutPhoto(index, shots, count, settings),
     since,
     year: 1,
     scroll: clamp((time - from) / (to - from), 0, 1),
@@ -205,11 +225,11 @@ export function rewindAt(time, count, settings) {
   }
   if (beats < WIND) return { phase: 'play', month: 0, photo: 0, age: (beats - 6) / (WIND - 6), scroll: 0, fade: 0 };
   const shots = creditShots(count), lead = leadOf(settings), length = lengthOf(count, settings);
-  const { index, since } = stepAt(time - lead, shots, beat);
+  const { index, since } = stepIn(time - lead, cutStarts(count, shots, settings));
   return {
     phase: 'cuts',
     shot: index,
-    photo: index === shots - 1 ? count - 1 : (index + 1) % count,
+    photo: cutPhoto(index, shots, count, settings),
     since,
     scroll: clamp((time - lead) / (length - .6 - lead), 0, 1),
     fade: clamp((time - (length - .8)) / .8, 0, 1),
@@ -254,7 +274,7 @@ const pagesOf = count => Math.max(4, Math.ceil(count / PER_PAGE));
 
 export function collageAt(time, count, settings) {
   const beat = beatOf(settings);
-  const { index, since } = stepAt(time, pagesOf(count), PAGE_BEATS * beat);
+  const length = PAGE_BEATS * beat, index = clamp(Math.floor(time / length), 0, pagesOf(count) - 1), since = time - index * length;
   const landed = Math.min(PER_PAGE - 1, Math.floor(since / (beat / 2)));
   return {
     photo: (index * PER_PAGE) % count,

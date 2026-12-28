@@ -1,5 +1,6 @@
 // Turns image files into the photo objects the renderer uses:
-// { mips, w, h, shift, spot, blob?, sample? }
+// { mips, w, h, spot, focus, zoom, hold, blob?, sample? }
+// `focus` and `zoom` are the crop (see cropOf), and `hold` is how many times longer than usual it stays.
 
 import { cropOf } from './render.js';
 import { sideFor } from './motion.js';
@@ -22,7 +23,7 @@ export function makePhoto(source, width, height, settings, extra = {}, count = 1
   const k = Math.min(1, sideFor(count, isPhone) / Math.max(width, height));
   const mips = [scaled(source, width * k, height * k)];
   while (mips.at(-1).width > 160) mips.push(scaled(mips.at(-1), mips.at(-1).width / 2, mips.at(-1).height / 2));
-  const photo = { mips, w: mips[0].width, h: mips[0].height, shift: .5, spot: null, ...extra };
+  const photo = { mips, w: mips[0].width, h: mips[0].height, spot: null, focus: [.5, .5], zoom: 1, hold: 1, ...extra };
   photo.spot ??= findEmptySpot(photo, settings);
   // Enlarge a small photo once, smoothly, instead of on every frame.
   const up = Math.min(ENLARGED / Math.min(photo.w, photo.h), sideFor(count, isPhone) / Math.max(photo.w, photo.h));

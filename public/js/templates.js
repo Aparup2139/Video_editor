@@ -1,11 +1,12 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
-import { beatAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, wordCutAt } from './timelines.js';
+import { beatAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
 import { drawFrame as drawZoom } from './render.js';
 import { FONT, clampUnit, cover, grade, grain, headline, picture, random, shadow, soft, whole, write } from './brush.js';
 import { drawFormat } from './viral.js';
 import { FORMATS } from './formats.js';
 import { containBox } from './motion.js';
+import { face, moved, put, useStyle } from './style.js';
 import { signed } from './words.js';
 
 const caption = ({ left, right }) => `${left} ${right}`.trim();
@@ -18,7 +19,7 @@ function beat(ctx, W, H, time, photos, settings) {
     ctx.fillRect(0, 0, W, H);
   }
   shadow(ctx, W * .02);
-  write(ctx, caption(settings).toUpperCase(), W / 2, H * .8, W * .07, W * .86, { weight: 700 });
+  write(ctx, caption(settings).toUpperCase(), W / 2, moved(H * .8, H), W * .07, W * .86, { weight: 700 });
 }
 
 function polaroid(ctx, W, H, time, photos, settings) {
@@ -60,10 +61,11 @@ function magazinePage(ctx, W, H, photos, index, age, settings) {
 
   const x = W * .07, max = W * .86;
   write(ctx, settings.left.toUpperCase(), W / 2, H * .11, W * .16, max, { weight: 700 });
+  const top = moved(H * .8, H, .2, .84);
   ctx.fillStyle = '#fff';
-  ctx.fillRect(x, H * .8, W * .12, W * .008);
-  write(ctx, settings.right, x, H * .84, W * .07, max, { weight: 600, align: 'left' });
-  write(ctx, `No. ${String(index + 1).padStart(2, '0')}`, x, H * .88, W * .032, max, { align: 'left' });
+  ctx.fillRect(x, top, W * .12, W * .008);
+  write(ctx, settings.right, x, top + H * .04, W * .07, max, { weight: 600, align: 'left' });
+  write(ctx, `No. ${String(index + 1).padStart(2, '0')}`, x, top + H * .08, W * .032, max, { align: 'left' });
 }
 
 function magazine(ctx, W, H, time, photos, settings) {
@@ -116,7 +118,7 @@ function credits(ctx, W, y, h, scroll, settings) {
   // Starts low in the picture and rolls until the last line has nearly left the top.
   let at = y + h * .66 - scroll * (block + h * .5);
   shadow(ctx, W * .008, 'rgba(0,0,0,.7)');
-  write(ctx, settings.year, W / 2, at, size * 1.9, W * .8, { weight: 700, color: '#e8c547' });
+  write(ctx, settings.year, W / 2, at, size * 1.9, W * .8, { weight: 700, color: '#e8c547', role: 'highlight' });
   for (const line of lines) {
     at += gap;
     write(ctx, line.toUpperCase(), W / 2, at + gap, size, W * .8, { weight: 600 });
@@ -207,15 +209,14 @@ function farewellTitle(ctx, W, y, h, photo, at, settings) {
 
   const size = Math.min(W * .25, h * .34), year = typed(settings.year, at.year);
   shadow(ctx, W * .02, 'rgba(0,0,0,.5)');
-  headline(ctx, year.text, W, y + h / 2, size, '#efdc8e', year.landed);
+  headline(ctx, year.text, W, y + h / 2, size, '#efdc8e', year.landed, 'highlight');
   ctx.globalAlpha = at.word;
   ctx.translate(W / 2, y + h / 2);
   ctx.rotate(-.06);
-  ctx.font = `italic ${size * .5}px "Segoe Script", "Snell Roundhand", "Dancing Script", cursive`;
-  ctx.fillStyle = '#fff';
+  ctx.font = `italic ${size * .5}px ${face('"Segoe Script", "Snell Roundhand", "Dancing Script", cursive')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(settings.farewell, 0, 0, W * .8);
+  put(ctx, settings.farewell, 0, 0, size * .5, { max: W * .8 });
 }
 
 // A strip of film slides past, with sprocket holes and light leaking in.
@@ -233,8 +234,8 @@ function filmStrip(ctx, W, y, h, photo, at, time, { fit }) {
   for (let x = -gap + slide; x < W; x += gap) for (const top of [y + bar * .2, y + h - bar * .85]) {
     ctx.fillRect(x, top, gap * .42, bar * .65);
   }
-  write(ctx, 'FILM 400', W * .72, y + bar * 1.18, bar * .36, W * .4, { weight: 700, color: '#e58b3a' });
-  write(ctx, 'FILM 400', W * .28, y + h - bar * 1.18, bar * .36, W * .4, { weight: 700, color: '#e58b3a' });
+  write(ctx, 'FILM 400', W * .72, y + bar * 1.18, bar * .36, W * .4, { weight: 700, color: '#e58b3a', role: 'fixed' });
+  write(ctx, 'FILM 400', W * .28, y + h - bar * 1.18, bar * .36, W * .4, { weight: 700, color: '#e58b3a', role: 'fixed' });
 
   ctx.globalCompositeOperation = 'screen';
   const leak = ctx.createLinearGradient(0, y, W, y + h);
@@ -284,10 +285,10 @@ function lettered(ctx, W, y, h, photo, at, settings) {
   g.clearRect(0, 0, W, h);
 
   const NARROW = .62, TALL = 1.25;
-  g.font = `700 100px ${FONT}`;
+  g.font = `700 100px ${face(FONT)}`;
   const full = g.measureText(word).width || 1;
   const size = Math.min(100 * W * .7 / (full * NARROW), h * .3, W * .3);
-  g.font = `700 ${size}px ${FONT}`;
+  g.font = `700 ${size}px ${face(FONT)}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#fff';
@@ -354,7 +355,7 @@ function filmCredits(ctx, W, y, h, scroll, alpha, settings) {
   ctx.save();
   ctx.translate(x, top);
   ctx.scale(.65, 1.3);
-  write(ctx, settings.year, 0, 0, W * .1, W * .34 / .65, { weight: 700, color: '#e0141d' });
+  write(ctx, settings.year, 0, 0, W * .1, W * .34 / .65, { weight: 700, color: '#e0141d', role: 'highlight' });
   ctx.restore();
   lines.forEach((line, i) => {
     write(ctx, line.toUpperCase(), x, top + h * .45 + i * gap, size, W * .34, { weight: 700 });
@@ -430,11 +431,10 @@ function sideCredits(ctx, W, y, h, scroll, settings) {
   const lines = [`moments of ${settings.year}`, '', ...signed(settings.rewindCredits, settings.name).split('\n')];
   const size = W * .022, gap = size * 1.45, x = W * .79;
   const top = y + h - scroll * (h * .85 + lines.length * gap);
-  ctx.fillStyle = '#eee';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `${size}px Georgia, "Times New Roman", serif`;
-  lines.forEach((line, i) => ctx.fillText(line, x, top + i * gap, W * .38));
+  ctx.font = `${size}px ${face('Georgia, "Times New Roman", serif')}`;
+  lines.forEach((line, i) => put(ctx, line, x, top + i * gap, size, { color: '#eee', max: W * .38 }));
 }
 
 function rewind(ctx, W, H, time, photos, settings) {
@@ -472,7 +472,7 @@ function wordcut(ctx, W, H, time, photos, settings) {
   ctx.clip();
   picture(ctx, photos[at.photo], 0, y, W, h, at.big ? 1 + at.since * .04 : 1, settings);
   shadow(ctx, W * .014, 'rgba(0,0,0,.75)');
-  write(ctx, at.word, W / 2, y + h / 2, W * (at.big ? .12 : .062), W * .86, { weight: at.big ? 700 : 400 });
+  write(ctx, at.word, W / 2, moved(y + h / 2, H), W * (at.big ? .12 : .062), W * .86, { weight: at.big ? 700 : 400 });
   ctx.restore();
 }
 
@@ -506,17 +506,18 @@ function collage(ctx, W, H, time, photos, settings) {
   }
   grade(ctx, W, y, h, 'rgba(255,135,40,.3)');
   shadow(ctx, W * .012, 'rgba(0,0,0,.9)');
-  ctx.font = `italic ${W * .046}px "Segoe Print", "Bradley Hand", "Segoe Script", cursive`;
-  ctx.fillStyle = '#fff';
+  ctx.font = `italic ${W * .046}px ${face('"Segoe Print", "Bradley Hand", "Segoe Script", cursive')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(settings.caption, W / 2, y + h / 2, W * .9);
+  put(ctx, settings.caption, W / 2, moved(y + h / 2, H), W * .046, { max: W * .9 });
   ctx.restore();
 }
 
 const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage };
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
+  useStyle(settings.styles?.[settings.template]);
+  settings = timed(photos, settings);
   const draw = FORMATS[settings.template] ? drawFormat : TEMPLATES[settings.template];
   if (!draw || !photos.length) return drawZoom(ctx, W, H, time, photos, settings);
   ctx.save();

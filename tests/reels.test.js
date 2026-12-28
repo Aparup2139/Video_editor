@@ -35,7 +35,7 @@ function canvas(drawn) {
 test('every template draws every moment, with one photo or many, whole or filled', () => {
   const drawn = [];
   globalThis.document = { createElement: () => canvas(drawn) };
-  const photo = { w: 1200, h: 1600, spot: [.5, .5], shift: .5, mips: [{ width: 1200, height: 1600 }] };
+  const photo = { w: 1200, h: 1600, spot: [.5, .5], focus: [.5, .5], zoom: 1, mips: [{ width: 1200, height: 1600 }] };
   for (const template of TEMPLATES) for (const count of [1, 2, 40]) for (const fit of ['whole', 'fill']) {
     const settings = { ...DEFAULTS, template, fit }, photos = Array(count).fill(photo);
     const before = drawn.length, ctx = canvas(drawn).getContext('2d');
@@ -118,7 +118,8 @@ test('each default track is a sound-only file, and the visitor choice wins over 
 test('sample scenes never overwrite the saved photos', () => {
   assert.equal(rowsToSave([{ sample: true }]), null);
   assert.deepEqual(rowsToSave([]), []);
-  assert.deepEqual(rowsToSave([{ blob: 1, spot: 2, shift: 3, mips: [] }]), [{ blob: 1, spot: 2, shift: 3 }]);
+  const kept = { blob: 1, spot: 2, focus: [0, 1], zoom: 2, hold: 3 };
+  assert.deepEqual(rowsToSave([{ ...kept, mips: [] }]), [kept]);
 });
 
 test('the page has a control for every setting', () => {
@@ -158,7 +159,7 @@ test('viral formats show every photo they ask for, cut on half beats, and surviv
     assert.equal(shotAt(total + 1, count, settings).index, shots.length - 1);
     const blank = { ...settings, formats: { [template]: { head: '', lines: '', end: '' } } }, ctx = canvas([]).getContext('2d');
     for (const n of [1, 3]) for (let time = 0; time <= lengthOf(n, blank); time += .2) {
-      drawFrame(ctx, 270, 480, time, Array(n).fill({ w: 900, h: 600, spot: [.5, .5], shift: .5, mips: [{ width: 900, height: 600 }] }), blank);
+      drawFrame(ctx, 270, 480, time, Array(n).fill({ w: 900, h: 600, spot: [.5, .5], focus: [.5, .5], zoom: 1, mips: [{ width: 900, height: 600 }] }), blank);
     }
   }
 });

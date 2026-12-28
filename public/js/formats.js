@@ -287,14 +287,17 @@ const parsed = settings => {
 };
 
 // Every shot with the moment it starts. Lengths are whole or half beats, so cuts fall on the music.
+// A shot is stretched as its photo asks, or as the other photo in it does.
 export function shotsOf(count, settings) {
   const words = parsed(settings), half = 30 / settings.bpm;
   let at = 0;
   let plan = FORMATS[settings.template].plan({ ...words, count });
   // Every line deleted: the photo still shows.
   if (!plan.length) plan = [{ s: 2, photo: 0, shows: 'lines', text: '', sides: ['', ''], other: 0, next: 0, you: 0 }];
+  const holds = settings.holds ?? [], stretch = ({ photo, other, black }) => (black ? 1 : [holds[photo], holds[other]].find(hold => hold && hold !== 1) ?? 1);
   const shots = plan.map(shot => {
-    const length = Math.max(1, Math.round(shot.s / half)) * half, from = at;
+    const beats = Math.max(1, Math.round(shot.s / half));
+    const length = Math.max(1, Math.round(beats * stretch(shot))) * half, from = at;
     at += length;
     return { ...shot, from, length };
   });

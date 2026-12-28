@@ -1,7 +1,8 @@
 // Drawing helpers shared by the templates and the viral formats.
 
-import { copyFor, cropOf } from './render.js';
+import { copyFor, cropKey, cropOf } from './render.js';
 import { containBox } from './motion.js';
+import { face, put } from './style.js';
 
 export const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
 export const clampUnit = v => Math.min(1, Math.max(0, v));
@@ -27,10 +28,10 @@ const backdrops = new WeakMap();
 function backdropOf(photo, shape) {
   let kept = backdrops.get(photo);
   if (!kept) backdrops.set(photo, kept = new Map());
-  const key = `${shape.toFixed(3)} ${photo.shift}`;
+  const key = `${shape.toFixed(3)} ${cropKey(photo)}`;
   let canvas = kept.get(key);
   if (!canvas) {
-    if (kept.size > 5) kept.clear(); // the crop slider makes a new one at every step
+    if (kept.size > 5) kept.clear(); // dragging the crop makes a new one at every step
     const small = photo.mips.at(-1), crop = cropOf(photo, shape), k = small.width / photo.w;
     canvas = document.createElement('canvas');
     canvas.width = Math.round(shape > 1 ? 480 / shape : 480);
@@ -66,14 +67,13 @@ export function picture(ctx, photo, x, y, w, h, size, { fit }) {
 }
 
 // One line of text, shrunk to fit `max`.
-export function write(ctx, text, x, y, size, max, { weight = 400, align = 'center', color = '#fff' } = {}) {
-  ctx.fillStyle = color;
+export function write(ctx, text, x, y, size, max, { weight = 400, align = 'center', color = '#fff', role = 'text' } = {}) {
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.font = `${weight} ${size}px ${face(FONT)}`;
   const width = ctx.measureText(text).width;
-  if (width > max) ctx.font = `${weight} ${size * max / width}px ${FONT}`;
-  ctx.fillText(text, x, y);
+  if (width > max) ctx.font = `${weight} ${size *= max / width}px ${face(FONT)}`;
+  put(ctx, text, x, y, size, { color, role });
 }
 
 export function shadow(ctx, blur, color = 'rgba(0,0,0,.4)') {
@@ -106,12 +106,12 @@ export function grain(ctx, x, y, w, h, time, color) {
 }
 
 // A tall, narrow headline that drops into place.
-export function headline(ctx, text, W, y, size, color, landed) {
+export function headline(ctx, text, W, y, size, color, landed, role = 'text') {
   if (!text) return;
   ctx.save();
   ctx.translate(W / 2, y);
   const pop = 1 + (1 - landed) * .25;
   ctx.scale(.74 * pop, 1.35 * pop);
-  write(ctx, text, 0, 0, size, W * .9 / .74, { weight: 700, color });
+  write(ctx, text, 0, 0, size, W * .9 / .74, { weight: 700, color, role });
   ctx.restore();
 }

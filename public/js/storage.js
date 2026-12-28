@@ -34,7 +34,7 @@ export async function loadPhotos() {
 // What to store, or null to leave storage alone. Samples show when nothing was read, which
 // can also mean the read was too slow, so they must never replace what is saved.
 export function rowsToSave(photos) {
-  return photos.some(p => p.sample) ? null : photos.map(({ blob, spot, shift }) => ({ blob, spot, shift }));
+  return photos.some(p => p.sample) ? null : photos.map(({ blob, spot, focus, zoom, hold }) => ({ blob, spot, focus, zoom, hold }));
 }
 
 let timer;

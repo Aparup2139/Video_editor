@@ -5,6 +5,12 @@ import { FORMATS } from './formats.js';
 const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50] };
 const HEAVY = 100; // beyond this, loading and exporting get slow on small devices
 
+// How far `count` photos are from what a template wants: 0 is a fit. `needed` is its exact number, if it has one.
+export function photoGap(template, count, needed) {
+  const [least, most] = needed ? [needed, needed] : FORMATS[template]?.best ?? RANGES[template] ?? RANGES.zoom;
+  return Math.max(0, least - count, count - most);
+}
+
 export function photoTip(template, count, needed, timed) {
   if (template === 'wordcut') {
     const exact = `Needs exactly ${needed} photos: one for each caption and one for the last.`;
