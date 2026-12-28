@@ -1,10 +1,25 @@
-// Five drawn landscapes, so the page opens with something playing. No image files needed.
+// What plays before a visitor adds photos: the files in public/photos, or drawn landscapes if those fail to load.
 
-import { makePhoto } from './photos.js';
+import { loadPhoto, makePhoto } from './photos.js';
+
+export const STARTERS = ['canyon.jpg', 'beach.jpg', 'rooftop.jpg', 'meadow.jpg', 'tyres.jpg', 'bikes.jpg', 'water.jpg', 'arcade.jpg'];
+
+export async function starterPhotos(settings) {
+  try {
+    return await Promise.all(STARTERS.map(async name => {
+      const response = await fetch(`photos/${name}`);
+      if (!response.ok) throw new Error(`${name}: ${response.status}`);
+      return loadPhoto(await response.blob(), settings, { sample: true }, STARTERS.length);
+    }));
+  } catch (error) {
+    console.warn('Showing drawn scenes instead of the sample photos', error);
+    return samplePhotos(settings);
+  }
+}
 
 const W = 2400, H = 1800;
 
-export function samplePhotos(settings) {
+function samplePhotos(settings) {
   // A seeded random, so the scenes look the same on every visit.
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
