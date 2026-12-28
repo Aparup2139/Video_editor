@@ -106,10 +106,10 @@ function decorate(now) {
   }
 }
 
-// A photo as a card for the drum: small, and never extremely wide or tall.
-function forDrum(photo) {
+// A photo for the 3D scene: no larger than `side`, and never extremely wide or tall.
+function forDrum(photo, side = 640) {
   const crop = cropOf(photo, Math.min(1.6, Math.max(.65, photo.h / photo.w)));
-  const canvas = document.createElement('canvas'), k = Math.min(1, 640 / Math.max(crop.w, crop.h));
+  const canvas = document.createElement('canvas'), k = Math.min(1, side / Math.max(crop.w, crop.h));
   canvas.width = Math.round(crop.w * k);
   canvas.height = Math.round(crop.h * k);
   const mip = photo.mips.findLast(m => m.width >= photo.w * k) ?? photo.mips[0], s = mip.width / photo.w;
@@ -117,11 +117,29 @@ function forDrum(photo) {
   return canvas;
 }
 
+// How colourful a photo is, so that the title can show the ones that stand out.
+function vividness(photo) {
+  if (photo.vivid !== undefined) return photo.vivid;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 16;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(photo.mips.at(-1), 0, 0, 16, 16);
+  const { data } = ctx.getImageData(0, 0, 16, 16);
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) sum += Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+  return photo.vivid = sum / 256;
+}
+
+// The fonts the templates write with. A canvas does not wait for a font by itself.
+const loadFonts = () => Promise.allSettled(['400 40px Inter', '800 40px "Host Grotesk"'].map(font => document.fonts.load(font)));
+
 // Photos and finished-looking frames of each template take turns around the drum.
 function fillDrum() {
   if (!scene || !photos.length) return;
   const step = Math.max(1, photos.length / 11);
   const cards = Array.from({ length: Math.min(11, photos.length) }, (_, i) => forDrum(photos[Math.floor(i * step)]));
+  const bright = [...photos].sort((a, b) => vividness(b) - vividness(a)).slice(0, 6);
+  scene.setFills(photos.filter(p => bright.includes(p)).map(p => forDrum(p, innerWidth < 700 ? 900 : 1400)));
   // A spread of the templates: every one of them would be more than the drum, or a phone, can hold.
   const all = [...$('picker').children].filter(card => card.value !== 'zoom'), stride = Math.max(1, all.length / 11);
   const frames = Array.from({ length: Math.min(11, all.length) }, (_, i) => all[Math.floor(i * stride)].querySelector('canvas'));
@@ -619,7 +637,13 @@ $('reset').onclick = () => {
   }
   changed();
 };
-$('template').addEventListener('input', () => { time = 0; setPlaying(true); loadDefault(); });
+$('template').addEventListener('input', () => {
+  time = 0;
+  setPlaying(true);
+  loadDefault();
+  // The new template fades in on the phone.
+  if (!calm) $('view').animate([{ opacity: 0, transform: 'scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+});
 $('shift').oninput = e => { photos[selected].shift = +e.target.value; changed(); };
 $('auto').onclick = () => { photos[selected].spot = findEmptySpot(photos[selected], settings); changed(); jumpToSelected(); };
 
@@ -668,7 +692,7 @@ $('make').onclick = async () => {
   $('phone').classList.add('making');
   say('Making the video. Keep this tab open.');
   try {
-    await document.fonts.load('400 40px Inter').catch(() => {});
+    await loadFonts();
     const track = song() && { buffer: song().buffer, start: songStart(song().offset, settings) };
     const { blob, ext, sound } = await makeVideo(cast(), settings, value => {
       $('progress').value = value;
@@ -752,5 +776,5 @@ createScene($('scene'), { calm }).then(made => {
   fillDrum();
   runScene();
 }).catch(error => console.warn('The 3D title could not start', error));
-document.fonts.load('400 40px Inter').then(() => { pictured = []; drawPosters(); paint(); }, () => {});
+loadFonts().then(() => { pictured = []; drawPosters(); paint(); });
 loadDefault();

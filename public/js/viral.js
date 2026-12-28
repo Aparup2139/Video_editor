@@ -7,7 +7,7 @@ import { shotAt } from './formats.js';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const HAND = '"Segoe Print", "Bradley Hand", "Segoe Script", cursive';
 const MONO = 'ui-monospace, Menlo, "Courier New", monospace';
-const WIDE = 'Anybody, Inter, sans-serif';
+const WIDE = '"Host Grotesk", Inter, sans-serif';
 const RED = '#e5262b', GREEN = '#17a34a', YELLOW = '#ffd83d', INK = '#111318';
 
 /* ---------- movement ---------- */
