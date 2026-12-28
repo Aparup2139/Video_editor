@@ -1,8 +1,8 @@
-# Zoom-out reel
+# Yaadreel
 
-Turn your photos into an infinite zoom-out reel. Each photo shrinks into a small tile inside the next one, while your text stays fixed on both sides.
+Turn your photos into reels, with eight templates and music timed to the beat. *Yaad* means memory in Hindi.
 
-![Demo: a sunset shrinks into a blue sky, which shrinks into fog, then into a starry night](docs/demo.gif)
+![The Zoom out template: a sunset shrinks into a blue sky, which shrinks into fog, then into a starry night](docs/demo.gif)
 
 Everything runs in the browser. Photos are never uploaded, and there is no server, no build step and nothing to install.
 
@@ -23,8 +23,8 @@ Everything runs in the browser. Photos are never uploaded, and there is no serve
 The code uses JavaScript modules, so it needs a local server. Opening `index.html` directly will not work.
 
 ```sh
-git clone https://github.com/aparupghosh/zoom-out-reel.git
-cd zoom-out-reel
+git clone https://github.com/Aparup2139/Video_editor.git
+cd Video_editor
 python3 -m http.server 8000 --directory public
 ```
 
@@ -85,7 +85,7 @@ Issues and pull requests are welcome. Please keep it free of a build step and of
 
 ## Credits
 
-- The effect is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
+- The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and contains none of their photos or music.
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT, in `public/vendor`
 - [Anybody](https://github.com/Etcetera-Type-Co/Anybody) by The Anybody Project Authors, SIL Open Font License 1.1, in `public/fonts`. `anybody-title.woff2` is a cut-down copy with only the title's letters
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, SIL Open Font License 1.1, in `public/fonts`
