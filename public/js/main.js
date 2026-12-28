@@ -3,7 +3,7 @@
 import { DEFAULTS, HOLD_START, clamp, clampSpot } from './motion.js';
 import { cropKey, cropOf, drawPhoto } from './render.js';
 import { drawFrame } from './templates.js';
-import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf, timed } from './timelines.js';
+import { followsSong, lengthOf, photosNeeded, snapSeconds, songStart, startOf, timed, framingAt, frontPhotoShape } from './timelines.js';
 import { decodeSong, follow, stop, unlock } from './audio.js';
 import { detectBeats } from './beats.js';
 import { openingLine, photoTip } from './tips.js';
@@ -12,7 +12,7 @@ import { createHistory, putBack, rowOf } from './history.js';
 import { textMoment } from './words.js';
 import { COLOURS, FONTS, MOVES, NO_HIGHLIGHT } from './style.js';
 import { fitting, matches } from './find.js';
-import { FIELDS, FORMATS, GROUPS, formatNeeds, wordsOf } from './formats.js';
+import { FIELDS, FORMATS, GROUPS, formatNeeds, groupOf, wordsOf } from './formats.js';
 import { defaultTrack } from './tracks.js';
 import { findEmptySpot, fitPhoto, loadAll, loadPhoto } from './photos.js';
 import { starterPhotos } from './samples.js';
@@ -220,7 +220,7 @@ function refresh() {
 
   // Show only the controls the picked template uses.
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').some(name => name === settings.template || (name === 'viral' && isFormat()));
-  const credits = { theend: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
+  const credits = { theend: settings.endCredits, chapter: settings.endCredits, rewind: settings.rewindCredits }[settings.template];
   $('nameWarning').hidden = !credits?.includes('your name') || Boolean(settings.name.trim());
   const magazine = settings.template === 'magazine';
   $('leftLabel').textContent = magazine ? 'Magazine name' : 'Text on the left';
@@ -235,7 +235,7 @@ function refresh() {
 /* ---------- template cards ---------- */
 
 // Which piece of text each card is pictured at.
-const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption' };
+const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption', bigyear: 'year', chapter: 'curtain', finale: 'year', flight: 'year', frontpage: 'year' };
 let pictured = []; // the photos the cards were last drawn from
 
 for (const [id, { name, note }] of Object.entries(FORMATS)) {
@@ -244,8 +244,6 @@ for (const [id, { name, note }] of Object.entries(FORMATS)) {
   $('template').append(option);
 }
 if (![...$('template').options].some(option => option.value === settings.template)) settings.template = DEFAULTS.template;
-
-const groupOf = template => FORMATS[template]?.group ?? 'classic';
 
 for (const option of $('template').options) {
   const card = document.createElement('button');
@@ -462,7 +460,8 @@ function drawEditor() {
 
 // The shape of the picture the photo has to fill.
 const frameShape = () => (['zoom', 'collage'].includes(settings.template) ? settings.shape
-  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut'].includes(settings.template) ? settings.frame : 16 / 9);
+  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear', 'chapter', 'flight'].includes(settings.template) ? settings.frame
+  : settings.template === 'frontpage' ? frontPhotoShape(settings.frame) : 16 / 9);
 
 function drawCrop() {
   const canvas = $('crop'), photo = photos[selected];
@@ -511,7 +510,7 @@ function holdOnPhoto() {
   const shown = cast();
   resumeAfterCrop = playing;
   setPlaying(false);
-  time = Math.min(total() - .05, startOf(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length) + .6);
+  time = Math.min(total() - .05, framingAt(Math.max(0, shown.indexOf(photos[selected])), plan(), shown.length));
 }
 function cropChanged(tag) {
   pictured = []; // every card shows this photo
@@ -903,7 +902,7 @@ $('defaultSong').onclick = () => {
 for (const event of ['pointerdown', 'keydown']) addEventListener(event, unlock);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
-const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name', 'script', 'signoff', 'caption'];
+const TEXT = ['left', 'right', 'template', 'title', 'year', 'ending', 'credits', 'farewell', 'fit', 'curtain', 'endCredits', 'rewindCredits', 'name', 'script', 'signoff', 'caption', 'wrapWords', 'hook', 'recapWord', 'transition', 'welcomeWord', 'scrollCredits'];
 for (const key of Object.keys(DEFAULTS)) {
   $(key).oninput = e => {
     settings[key] = TEXT.includes(key) ? e.target.value : +e.target.value;

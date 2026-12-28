@@ -10,11 +10,11 @@ import { copyFor } from '../public/js/render.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
 import { STARTERS } from '../public/js/samples.js';
-import { collageAt, lengthOf, photosNeeded, songStart, wordCutAt } from '../public/js/timelines.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS, frontPageAt, framingAt, frontPhotoShape, bigYearAt, chapterAt, finaleAt, flightAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
 
-const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', ...Object.keys(FORMATS)];
+const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage', ...Object.keys(FORMATS)];
 
 // A canvas that accepts every drawing call and counts the pictures drawn.
 function canvas(drawn) {
@@ -56,6 +56,137 @@ test('word cuts end on the sign-off, and word cuts and collage show every photo'
   }
   const settings = { ...DEFAULTS, template: 'wordcut' }, last = wordCutAt(lengthOf(5, settings) - .1, 5, settings);
   assert.deepEqual([last.big, last.word, last.photo], [true, settings.signoff, 4]);
+});
+
+test('big year spells the year from photos, then cuts in time with its reel', () => {
+  const settings = { ...DEFAULTS, template: 'bigyear', bpm: 128.5 };
+  const at = time => bigYearAt(time, 30, settings);
+  assert.equal(lengthOf(30, settings), 22);
+  assert.ok(lengthOf(30, { ...settings, bpm: 100 }) > 28, 'a slower song stretches it');
+  assert.deepEqual(at(1.3).reveal.map(Math.round), [1, 0, 0, 0]);
+  assert.deepEqual(at(7.6).reveal, [1, 1, 1, 1]);
+  assert.equal(at(10.65).cards.length, 1);
+  assert.equal(at(11.3).cards.length, 4);
+  const seen = new Set();
+  for (let time = 7.7; time < 22; time += .02) {
+    seen.add(at(time).photo);
+    at(time).cards.forEach(card => seen.add(card.photo));
+  }
+  assert.equal(seen.size, 30, 'every photo gets a turn');
+  assert.ok(at(startOf(20, settings, 30) + .2).cards.length || at(startOf(20, settings, 30) + .2).photo === 20);
+  assert.match(photoTip('bigyear', 5), /at least 20 photos.*Add 15 more/);
+  assert.match(photoTip('bigyear', 60), new RegExp(`only the first ${BIG_YEAR_SHOTS}`));
+  assert.equal(songStart(0, settings), 0);
+});
+
+test('final chapter flies photos in, holds its title, then cuts every half second under the credits', () => {
+  const settings = { ...DEFAULTS, template: 'chapter', bpm: 120 };
+  const at = time => chapterAt(time, 80, settings);
+  assert.equal(lengthOf(80, settings), 41.4);
+  assert.equal(at(2).phase, 'tunnel');
+  assert.ok(at(2).rings.length > 1);
+  assert.ok(at(5.2).rings.every(ring => ring.size < .05), 'the photos have left the title alone');
+  assert.equal(at(5.8).phase, 'title');
+  assert.equal(at(6.4).phase, 'credits');
+  assert.equal(at(6.9).photo, at(6.4).photo + 1);
+  assert.equal(at(41.3).scroll, 1);
+  assert.equal(CHAPTER_SHOTS, 70);
+  // The opening bends, the title rushes forward into a blur, and two moments flash black and white.
+  assert.equal(at(0).bend, 0);
+  assert.ok(at(.8).bend > .05);
+  assert.ok(at(6.3).push > .5 && at(6.4).blur > .02 && at(8).blur < .01);
+  assert.deepEqual([3.7, 7.4, 8].map(time => at(time).mono), [true, true, false]);
+  assert.match(photoTip('chapter', 5), /at least 30 photos.*Add 25 more/);
+  assert.match(photoTip('chapter', 90), /only the first 70/);
+});
+
+test('season finale piles photos up, then runs them full screen', () => {
+  const settings = { ...DEFAULTS, template: 'finale', bpm: 118 };
+  const at = time => finaleAt(time, 70, settings);
+  assert.equal(lengthOf(70, settings), 22.67);
+  assert.deepEqual([.1, 1, 6.4].map(time => at(time).cards.length), [0, 2, 24]);
+  assert.deepEqual([1.6, 2.9].map(time => at(time).words.year), ['2021', '2026']);
+  assert.ok(at(6.8).wipe > 0 && at(6.8).wipe < 1, 'the first full photo wipes over the pile');
+  assert.equal(at(7.6).wipe, 1);
+  const seen = new Set();
+  for (let time = 0; time < 22.6; time += .02) {
+    at(time).cards.forEach(card => seen.add(card.photo));
+    if (at(time).phase === 'full') seen.add(at(time).photo);
+  }
+  assert.equal(seen.size, FINALE_SPOTS);
+  assert.match(photoTip('finale', 5), /at least 24 photos.*Add 19 more/);
+});
+
+test('recap flight spells its words, flies a plane in front of the title, zooms through, then cuts', () => {
+  const settings = { ...DEFAULTS, template: 'flight', bpm: 134.7 };
+  const at = time => flightAt(time, 40, settings);
+  assert.equal(lengthOf(40, settings), 24.1);
+  assert.deepEqual([.5, 1.7, 3.2].map(time => at(time).word), [0, 1, 6]);
+  assert.ok(at(3.9).squash > 0 && at(3.9).squash < 1);
+  assert.ok(Math.abs(at(5.2).plane - .74) < .01);
+  assert.equal(at(7.5).shift, 0);
+  assert.ok(at(9).zoom > 2);
+  assert.equal(at(10.8).whole, 1);
+  assert.deepEqual([at(11.4).phase, at(11.4).photo], ['cuts', 1]);
+  const seen = new Set([0]);
+  for (let time = 11.3; time < 24; time += .02) seen.add(at(time).photo);
+  assert.equal(seen.size, FLIGHT_SHOTS);
+  assert.match(photoTip('flight', 5), /at least 15 photos.*Add 10 more/);
+});
+
+test('recap flight moves from photo to photo in the style picked', () => {
+  const at = (time, transition = 'mixed') => flightAt(time, 40, { ...DEFAULTS, template: 'flight', bpm: 134.7, transition });
+  assert.deepEqual([11.61, 12.01, 12.51, 12.94].map(time => at(time).style), ['whip', 'zoom', 'spin', 'glitch']);
+  assert.ok(at(12.01).turn > 0 && at(12.01).turn < 1);
+  assert.equal(at(12.3).turn, 1);
+  assert.deepEqual([at(12.01).from, at(12.01).photo], [2, 3]);
+  assert.equal(at(12.51, 'zoom').style, 'zoom');
+  assert.equal(at(12.01, 'cut').turn, 1);
+});
+
+test('front page recap flicks through headlines, says goodbye and welcome, then rolls credits over photos', () => {
+  const settings = { ...DEFAULTS, template: 'frontpage', bpm: 80 };
+  const at = time => frontPageAt(time, 40, settings);
+  assert.equal(lengthOf(40, settings), 31);
+  assert.deepEqual([.01, .2].map(time => [at(time).phase, at(time).page]), [['news', 0], ['news', 1]]);
+  assert.deepEqual([5, 5.6, 5.9, 6.1, 6.5, 7.4].map(time => [at(time).word, at(time).white, at(time).year]),
+    [['farewell', false, null], ['farewell', true, 0], ['farewell', true, null], ['welcomeWord', false, null], ['welcomeWord', true, 1], [null, false, null]]);
+  assert.deepEqual([7.8, 8.55].map(time => [at(time).phase, at(time).photo]), [['photos', 0], ['photos', 1]]);
+  assert.deepEqual([8.7, 30.7].map(time => at(time).roll), [0, 1]);
+  const seen = new Set();
+  for (let time = 7.77; time < 31; time += .05) seen.add(at(time).photo);
+  assert.equal(seen.size, FRONT_SHOTS);
+  assert.match(photoTip('frontpage', 5), /at least 12 photos.*Add 7 more/);
+});
+
+test('while a photo is framed, the preview rests on that photo', () => {
+  const reels = { bigyear: [bigYearAt, 128.5], chapter: [chapterAt, 120], finale: [finaleAt, 118], flight: [flightAt, 134.7], frontpage: [frontPageAt, 80] };
+  for (const [template, [moment, bpm]] of Object.entries(reels)) {
+    const settings = { ...DEFAULTS, template, bpm };
+    for (let index = 0; index < (template === 'flight' ? FLIGHT_SHOTS : 30); index++) {
+      const time = framingAt(index, settings, 30), at = moment(time, 30, settings);
+      const seen = at.phase === 'pile' ? [at.cards.at(-1).photo] : [at.photo, ...(template === 'bigyear' ? at.cards?.map(card => card.photo) ?? [] : [])];
+      assert.ok(seen.includes(index), `${template} shows ${seen} for photo ${index}`);
+      assert.ok(time < lengthOf(30, settings), `${template} ${index} is past the end`);
+    }
+  }
+});
+
+test('a song at half or double a reel\'s speed does not rush or drag it', () => {
+  for (const [template, own] of [['bigyear', 128.5], ['chapter', 120], ['finale', 118], ['flight', 134.7], ['frontpage', 80]]) {
+    const length = bpm => lengthOf(30, { ...DEFAULTS, template, bpm });
+    for (let bpm = 60; bpm <= 160; bpm += 1) {
+      const ratio = length(bpm) / length(own);
+      assert.ok(ratio > .7 && ratio < 1.42, `${template} at ${bpm} BPM is ${ratio.toFixed(2)} of its length`);
+    }
+  }
+  assert.equal(lengthOf(30, { ...DEFAULTS, template: 'frontpage', bpm: 160 }), 31);
+});
+
+test('new reels cope with emptied words and crop to the shape they show', () => {
+  assert.equal(bigYearAt(3, 30, { ...DEFAULTS, template: 'bigyear', bpm: 128.5, year: ' ' }).reveal.length, 4);
+  assert.equal(flightAt(9.2, 30, { ...DEFAULTS, template: 'flight', bpm: 134.7, recapWord: '' }).whole, 1);
+  assert.deepEqual([16 / 9, 9 / 16].map(frame => frontPhotoShape(frame).toFixed(2)), ['1.32', '0.76']);
 });
 
 test('word cuts ask for exactly one photo a word and one more', () => {
@@ -112,7 +243,7 @@ test('each default track is a sound-only file, and the visitor choice wins over 
     assert.ok(bytes.includes('soun') && !bytes.includes('vide'), `${entry.file} must be sound only`);
     assert.equal(defaultTrack(list, template, { removed: true }), null);
   }
-  for (const template of ['wordcut', 'collage']) assert.ok(template in list, `${template} has no default track`);
+  for (const template of ['wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage']) assert.ok(template in list, `${template} has no default track`);
 });
 
 test('sample scenes never overwrite the saved photos', () => {

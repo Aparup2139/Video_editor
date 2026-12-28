@@ -89,6 +89,7 @@ const out = t => 1 - (1 - t) ** 4;
 const FOV = .7, CAMERA = 11;
 const PACE = .2;                  // how fast the drum turns by itself, in radians a second
 const FONT = '"Host Grotesk", Inter, sans-serif', TRACKING = -.03; // extra space after a letter, in ems
+const WEIGHT = 500;                // how thick the title is: 300 to 800
 const CARDS = 22, SLICES = 4;     // SLICES: layers that give a letter its slim edge
 const SHOWN = 5.2, BLEND = 2.4;   // seconds each photo fills the title, and how much of that is spent changing to the next
 const TITLE = ['Yaad', 'reel'];   // one word, or two lines on a tall screen
@@ -134,16 +135,16 @@ export async function createScene(canvas, { calm = false } = {}) {
 
   /* ---------- the title, one texture per letter ---------- */
 
-  await document.fonts.load('800 100px "Host Grotesk"', TITLE.join('')).catch(() => {});
+  await document.fonts.load(`${WEIGHT} 100px "Host Grotesk"`, TITLE.join('')).catch(() => {});
   const glyphs = {}, pen = document.createElement('canvas').getContext('2d');
-  pen.font = `800 100px ${FONT}`;
+  pen.font = `${WEIGHT} 100px ${FONT}`;
   for (const letter of new Set(TITLE.join(''))) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), px = 256;
-    x.font = `800 ${px}px ${FONT}`;
+    x.font = `${WEIGHT} ${px}px ${FONT}`;
     const wide = x.measureText(letter).width;
     c.width = Math.ceil(wide + 24);
     c.height = 330;
-    x.font = `800 ${px}px ${FONT}`;
+    x.font = `${WEIGHT} ${px}px ${FONT}`;
     x.textBaseline = 'alphabetic';
     x.fillStyle = '#fff';
     x.fillText(letter, 12, 240);
@@ -286,7 +287,7 @@ export async function createScene(canvas, { calm = false } = {}) {
       queue.push({ z: model[14], run: () => put(model, [w, h], picture.texture, [1, 1, 1, strength], 0, mix(1 / r, .02, tunnel)) });
     }
 
-    const fit = Math.min(across * (tall ? .84 : .7) / title.width, tall ? 2.5 : 2.75);
+    const fit = Math.min(across * (tall ? .7 : .52) / title.width, 2.05);
     if (fills.length) fillTitle(time, title.width / title.height);
     title.letters.forEach((l, i) => {
       const enter = out(clamp((age - .2 - i * .08) / 2.1));

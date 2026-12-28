@@ -10,7 +10,7 @@ import { MOVES, NO_HIGHLIGHT, boxed, contrast, useStyle } from '../public/js/sty
 import { drawFrame } from '../public/js/templates.js';
 import { beatAt, lengthOf, pageAt, startOf, timed } from '../public/js/timelines.js';
 
-const CLASSIC = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage'];
+const CLASSIC = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage'];
 const TEMPLATES = [...CLASSIC, ...Object.keys(FORMATS)];
 const photo = (extra = {}) => ({ w: 1200, h: 1600, spot: [.5, .5], focus: [.5, .5], zoom: 1, hold: 1, mips: [{ width: 1200, height: 1600 }], ...extra });
 const countFor = template => (FORMATS[template] ? formatNeeds({ ...DEFAULTS, template }) ?? FORMATS[template].best[1] : 6);
@@ -68,7 +68,7 @@ test('words in a box can always be read, whatever colours are picked', () => {
 });
 
 test('a photo that stays longer lengthens the reel, in every template where photos have their own time', () => {
-  for (const template of TEMPLATES.filter(name => !['wordcut', 'collage'].includes(name))) {
+  for (const template of TEMPLATES.filter(name => !['wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage'].includes(name))) {
     const settings = { ...DEFAULTS, template, bpm: 128, seconds: 60 / 128 * 4 }, count = countFor(template), half = 30 / 128;
     const reel = (index, hold) => lengthOf(count, timed(Array.from({ length: count }, (_, i) => photo({ hold: i === index ? hold : 1 })), settings));
     const usual = lengthOf(count, settings);
@@ -113,4 +113,14 @@ test('suggests the templates that fit a number of photos, or the closest ones', 
   assert.ok(find(44).templates.includes('wordcut'));
   for (const count of [1, 17, 300]) assert.ok(find(count).templates.length > 0, `${count}`);
   assert.equal(find(300).exact, false);
+});
+
+test('every template has a section, and those with a song share one', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { GROUPS, FORMATS, groupOf } = await import('../public/js/formats.js');
+  const songs = JSON.parse(readFileSync(new URL('../public/tracks/tracks.json', import.meta.url), 'utf8'));
+  const all = [...readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+    .match(/<select id="template"[\s\S]*?<\/select>/)[0].matchAll(/value="(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual([...all, ...Object.keys(FORMATS)].filter(t => groupOf(t) === 'reels').sort(), Object.keys(songs).sort());
+  for (const t of [...all, ...Object.keys(FORMATS)]) assert.ok(groupOf(t) in GROUPS, `${t} is in no section`);
 });
