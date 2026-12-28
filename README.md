@@ -202,7 +202,7 @@ Browsers without WebGL2 show a plain title. Visitors whose device asks for less 
 
 New templates, fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) walks you through your first change, with steps for adding a template, song, photo or setting. To report a bug or suggest something, [open an issue](https://github.com/Aparup2139/Video_editor/issues).
 
-Made by [Aparup](https://github.com/Aparup2139), with [everyone who has contributed](https://github.com/Aparup2139/Video_editor/graphs/contributors).
+Made by [Aparup](https://github.com/Aparup2139), [Avash](https://github.com/coverdrive822-hash) with [everyone who has contributed](https://github.com/Aparup2139/Video_editor/graphs/contributors).
 
 ## Host your own
 
