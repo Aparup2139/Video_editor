@@ -1,8 +1,9 @@
 // How many photos suit each template.
 
 import { FORMATS } from './formats.js';
+import { BIG_YEAR_SHOTS } from './timelines.js';
 
-const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50] };
+const RANGES = { zoom: [8, 15], polaroid: [6, 12], beat: [20, 40], magazine: [6, 12], remember: [30, 60], goodbye: [30, 60], theend: [30, 60], rewind: [30, 60], collage: [30, 50], bigyear: [20, BIG_YEAR_SHOTS] };
 const HEAVY = 100; // beyond this, loading and exporting get slow on small devices
 
 // How far `count` photos are from what a template wants: 0 is a fit. `needed` is its exact number, if it has one.
@@ -18,6 +19,12 @@ export function photoTip(template, count, needed, timed) {
     if (count > needed && timed) return `${exact} You have ${count}, so only the first ${needed} are used.`;
     if (count > needed) return `${exact} You have ${count}, so words start again. Remove ${count - needed} for an exact fit.`;
     return `${exact} You have ${count}: just right.`;
+  }
+  if (template === 'bigyear') {
+    const best = `Use at least 20 photos; ${BIG_YEAR_SHOTS} give every shot a new one.`;
+    if (count < 20) return `${best} Add ${20 - count} more.`;
+    if (count > BIG_YEAR_SHOTS) return `${best} You have ${count}, so only the first ${BIG_YEAR_SHOTS} are used.`;
+    return `${best} You have ${count}: good.`;
   }
   if (FORMATS[template] && needed) {
     const exact = `Needs ${needed} ${needed > 1 ? 'photos' : 'photo'} for these words.`;

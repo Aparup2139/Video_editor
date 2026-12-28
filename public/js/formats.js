@@ -285,7 +285,7 @@ export const GROUPS = {
   calm: 'Calm and cinematic',
 };
 // The templates that come with their own song, listed in tracks/tracks.json.
-const REELS = ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage'];
+const REELS = ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear'];
 export const groupOf = template => FORMATS[template]?.group ?? (REELS.includes(template) ? 'reels' : 'classic');
 export const FIELDS = ['head', 'lines', 'end'];
 

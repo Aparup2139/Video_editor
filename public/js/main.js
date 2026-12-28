@@ -235,7 +235,7 @@ function refresh() {
 /* ---------- template cards ---------- */
 
 // Which piece of text each card is pictured at.
-const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption' };
+const POSTERS = { remember: 'title', goodbye: 'year', theend: 'curtain', rewind: 'year', wordcut: 'signoff', collage: 'caption', bigyear: 'year' };
 let pictured = []; // the photos the cards were last drawn from
 
 for (const [id, { name, note }] of Object.entries(FORMATS)) {
@@ -460,7 +460,7 @@ function drawEditor() {
 
 // The shape of the picture the photo has to fill.
 const frameShape = () => (['zoom', 'collage'].includes(settings.template) ? settings.shape
-  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut'].includes(settings.template) ? settings.frame : 16 / 9);
+  : ['remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'bigyear'].includes(settings.template) ? settings.frame : 16 / 9);
 
 function drawCrop() {
   const canvas = $('crop'), photo = photos[selected];

@@ -59,6 +59,7 @@
       <option value="rewind" data-note="Months count back">Rewind</option>
       <option value="wordcut" data-note="One word on each cut">Word cuts</option>
       <option value="collage" data-note="Photos pop into a collage">Collage</option>
+      <option value="bigyear" data-note="Your year built from photos">Big year</option>
     </select>
 </section>
 
@@ -171,7 +172,7 @@
       <label data-for="remember"><span>Opening word</span><input type="text" id="title" maxlength="14"></label>
       <label data-for="theend"><span>Big letters</span><input type="text" id="curtain" maxlength="12"></label>
       <label data-for="goodbye"><span>Goodbye word</span><input type="text" id="farewell" maxlength="14"></label>
-      <label data-for="remember goodbye theend rewind"><span>Year</span><input type="text" id="year" maxlength="8"></label>
+      <label data-for="remember goodbye theend rewind bigyear"><span>Year</span><input type="text" id="year" maxlength="8"></label>
       <label data-for="remember"><span>Last word</span><input type="text" id="ending" maxlength="14"></label>
       <label data-for="theend rewind"><span>Your name</span><input type="text" id="name" maxlength="30" placeholder="Shown in the credits" autocomplete="off"></label>
       <p id="nameWarning" hidden>The video still says “your name”. Type yours above.</p>
@@ -182,7 +183,7 @@
 
     <div class="fields" data-panel="timing" hidden>
       <label data-for="zoom polaroid magazine"><span>Seconds per photo: <output id="secondsOut"></output></span><input type="range" id="seconds" min="1" max="4" step="0.01"></label>
-      <label data-for="beat remember goodbye theend rewind wordcut collage viral"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
+      <label data-for="beat remember goodbye theend rewind wordcut collage bigyear viral"><span>Song speed (BPM): <output id="bpmOut"></output></span><input type="range" id="bpm" min="60" max="160" step="0.1"></label>
     </div>
 
     <div class="fields" data-panel="look" hidden>
@@ -199,11 +200,11 @@
         <option value="1.25">4:5 on black</option>
         <option value="1.7777777777777777">Full screen 9:16</option>
       </select></label>
-      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage viral">Photos<select id="fit">
+      <label data-for="polaroid beat magazine remember goodbye theend rewind wordcut collage bigyear viral">Photos<select id="fit">
         <option value="whole">Show the whole photo</option>
         <option value="fill">Fill the screen (crops the edges)</option>
       </select></label>
-      <label data-for="remember goodbye theend rewind wordcut">Video shape<select id="frame">
+      <label data-for="remember goodbye theend rewind wordcut bigyear">Video shape<select id="frame">
         <option value="1.7777777777777777">Full screen 9:16</option>
         <option value="0.5625">Wide 16:9 on black</option>
       </select></label>

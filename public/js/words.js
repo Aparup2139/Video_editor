@@ -19,6 +19,7 @@ export function textMoment(field, count, settings) {
   if (field === 'script') return .05;
   if (field === 'signoff') return length - .5;
   if (field === 'caption') return beat * 6; // every print of the first page is down
+  if (template === 'bigyear' && field === 'year') return 7.4 * 128.5 / bpm; // every letter is in
   if (field === 'left' || field === 'right') {
     if (template === 'polaroid') return startOf(Math.min(count - 1, 3), settings, count) + .95;
     if (template === 'beat') return beat * .7;

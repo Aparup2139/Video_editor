@@ -10,7 +10,7 @@ import { MOVES, NO_HIGHLIGHT, boxed, contrast, useStyle } from '../public/js/sty
 import { drawFrame } from '../public/js/templates.js';
 import { beatAt, lengthOf, pageAt, startOf, timed } from '../public/js/timelines.js';
 
-const CLASSIC = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage'];
+const CLASSIC = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear'];
 const TEMPLATES = [...CLASSIC, ...Object.keys(FORMATS)];
 const photo = (extra = {}) => ({ w: 1200, h: 1600, spot: [.5, .5], focus: [.5, .5], zoom: 1, hold: 1, mips: [{ width: 1200, height: 1600 }], ...extra });
 const countFor = template => (FORMATS[template] ? formatNeeds({ ...DEFAULTS, template }) ?? FORMATS[template].best[1] : 6);
@@ -68,7 +68,7 @@ test('words in a box can always be read, whatever colours are picked', () => {
 });
 
 test('a photo that stays longer lengthens the reel, in every template where photos have their own time', () => {
-  for (const template of TEMPLATES.filter(name => !['wordcut', 'collage'].includes(name))) {
+  for (const template of TEMPLATES.filter(name => !['wordcut', 'collage', 'bigyear'].includes(name))) {
     const settings = { ...DEFAULTS, template, bpm: 128, seconds: 60 / 128 * 4 }, count = countFor(template), half = 30 / 128;
     const reel = (index, hold) => lengthOf(count, timed(Array.from({ length: count }, (_, i) => photo({ hold: i === index ? hold : 1 })), settings));
     const usual = lengthOf(count, settings);

@@ -4,7 +4,7 @@ import { HOLD_END, HOLD_START, clamp, duration, zoomStarts } from './motion.js';
 import { FORMATS, formatLength, formatStart } from './formats.js';
 
 const beatOf = ({ bpm }) => 60 / bpm;
-const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage']; // templates that change photo on each beat
+const BEATS = ['beat', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear']; // templates that change photo on each beat
 // Word cuts change twice a beat, so each word stays short.
 const wordStep = settings => .5 * beatOf(settings);
 const stepOf = settings => (settings.template === 'wordcut' ? wordStep(settings)
@@ -50,6 +50,7 @@ const cutStarts = (count, shots, settings) => startsOf(shots, settings, shot => 
 
 export function lengthOf(count, settings) {
   if (isFormat(settings)) return formatLength(count, settings);
+  if (settings.template === 'bigyear') return REEL_END * reelPace(settings);
   if (isZoom(settings)) return duration(count, settings.seconds, settings.holds);
   if (settings.template === 'remember') return leadOf(settings) + cutStarts(count, shotsOf(count), settings).at(-1) + TAIL;
   if (settings.template === 'goodbye') return leadOf(settings) + cutStarts(count, cutsOf(count), settings).at(-1) + 1.5;
@@ -64,6 +65,7 @@ export function lengthOf(count, settings) {
 export function startOf(index, settings, count = index + 1) {
   if (!index) return 0;
   if (isFormat(settings)) return formatStart(index, count, settings);
+  if (settings.template === 'bigyear') return Math.max(0, ((bigYearArrivals[index] ?? 0) - .1) * reelPace(settings));
   if (settings.template === 'collage') {
     const beat = beatOf(settings);
     return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;
@@ -284,5 +286,46 @@ export function collageAt(time, count, settings) {
       photo: (index * PER_PAGE + slot + 1) % count,
       age: since - (slot + 1) * beat / 2,
     })),
+  };
+}
+
+// Big year follows one reel shot for shot, so its times are that reel's own, in seconds.
+const REEL_BPM = 128.5, REEL_END = 22, YEAR_END = 7.67;
+const reelPace = ({ bpm }) => REEL_BPM / bpm; // a faster song plays the whole thing faster
+// Each shot: when it starts, how it looks, and when each small print pops onto it.
+const BIG_YEAR = [
+  [7.67], [7.83], [8.03], [8.27], [8.43], [8.6], [8.83], [9.07], [9.3], [9.67], [9.9],
+  [10.13, 'down', [10.6, 10.73, 10.9, 11.1]],
+  [11.4], [11.63], [11.8], [11.97],
+  [12.13, 'up', [12.4, 12.6, 12.8, 13]],
+  [13.37], [13.6], [13.8], [13.93], [14.13, 'big', [14.37, 14.6]],
+  [15.1, 'soft'],
+  [15.93], [16.4], [16.87], [17.27], [17.77], [18.27], [18.7], [19.17], [19.63], [20.1], [20.53], [21.03], [21.5],
+];
+// Photos are dealt out in the order they are seen, shot then prints.
+const bigYearArrivals = [];
+const bigYearShots = BIG_YEAR.map(([at, look = 'cut', prints = []]) => ({
+  at, look,
+  photo: bigYearArrivals.push(at) - 1,
+  prints: prints.map(time => ({ at: time, photo: bigYearArrivals.push(time) - 1 })),
+}));
+export const BIG_YEAR_SHOTS = bigYearArrivals.length;
+
+export function bigYearAt(time, count, settings) {
+  const at = time / reelPace(settings);
+  if (at < YEAR_END) {
+    const letters = [...settings.year].length, step = 7.48 / Math.max(4, letters);
+    return { phase: 'title', reveal: Array.from({ length: letters }, (_, i) => clamp((at - .3 - i * step) / .85, 0, 1)) };
+  }
+  let index = bigYearShots.length - 1;
+  while (index > 0 && bigYearShots[index].at > at + 1e-9) index--;
+  const shot = bigYearShots[index];
+  return {
+    phase: 'cuts',
+    look: shot.look,
+    photo: shot.photo % count,
+    since: Math.max(0, at - shot.at),
+    cards: shot.prints.filter(print => print.at <= at + 1e-9).map((print, slot) => ({ slot, photo: print.photo % count, age: at - print.at })),
+    fade: clamp((at - (REEL_END - .35)) / .35, 0, 1),
   };
 }

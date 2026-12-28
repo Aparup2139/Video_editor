@@ -4,5 +4,6 @@
   "theend": { "file": "theend.m4a", "bpm": 128.2, "offset": 0 },
   "rewind": { "file": "rewind.m4a", "bpm": 129, "offset": 0.114 },
   "wordcut": { "file": "wordcut.m4a", "bpm": 93, "offset": 0.133, "beat": 0.2565 },
-  "collage": { "file": "collage.m4a", "bpm": 140, "offset": 0.357 }
+  "collage": { "file": "collage.m4a", "bpm": 140, "offset": 0.357 },
+  "bigyear": { "file": "bigyear.m4a", "bpm": 128.5, "offset": 0 }
 }

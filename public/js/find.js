@@ -8,7 +8,7 @@ import { photoGap } from './tips.js';
 const ALSO = {
   zoom: 'infinite nested calm travel', polaroid: 'print table retro memories', beat: 'fast music party', magazine: 'cover fashion editorial',
   remember: 'year recap movie credits', goodbye: 'farewell year recap retro film', theend: 'movie credits year recap', rewind: 'year recap tape vhs calendar months',
-  wordcut: 'lyrics song captions fast', collage: 'scrapbook friends many photos',
+  wordcut: 'lyrics song captions fast', collage: 'scrapbook friends many photos', bigyear: 'travel trip recap letters montage',
   pov: 'reaction funny relatable', skit: 'comedy funny chat dialogue friends', headline: 'news newspaper funny', series: 'challenge daily habit progress',
   beforeafter: 'transformation glow up makeover results', lesson: 'tutorial how to tips teach education', versus: 'compare comparison battle choose',
   stat: 'numbers statistics data year recap', cliffhanger: 'suspense mystery reveal', price: 'cost money quiz game shopping', waitfor: 'suspense countdown surprise reveal',

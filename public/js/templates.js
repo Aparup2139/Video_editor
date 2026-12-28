@@ -1,12 +1,12 @@
 // Draws a frame of whichever template is picked. Preview and export both use this.
 
-import { beatAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
+import { beatAt, bigYearAt, cardsAt, collageAt, goodbyeAt, pageAt, rememberAt, rewindAt, settleBeat, theEndAt, timed, wordCutAt } from './timelines.js';
 import { drawFrame as drawZoom } from './render.js';
 import { FONT, clampUnit, cover, grade, grain, headline, picture, random, shadow, soft, whole, write } from './brush.js';
 import { drawFormat } from './viral.js';
 import { FORMATS } from './formats.js';
 import { containBox } from './motion.js';
-import { face, moved, put, useStyle } from './style.js';
+import { face, moved, picked, put, useStyle } from './style.js';
 import { signed } from './words.js';
 
 const caption = ({ left, right }) => `${left} ${right}`.trim();
@@ -513,7 +513,113 @@ function collage(ctx, W, H, time, photos, settings) {
   ctx.restore();
 }
 
-const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage };
+// Where the small prints of Big year land, as shares of the frame.
+const CARD_PATHS = {
+  down: [[.78, .2], [.59, .39], [.39, .59], [.22, .78]],
+  up: [[.22, .78], [.41, .59], [.61, .41], [.78, .22]],
+  big: [[.5, .5], [.53, .5]],
+};
+
+let yearMask, yearWall; // kept between frames
+
+// The year, spelt in letters that are windows onto a wall of photos.
+function yearLetters(ctx, W, y, h, photos, reveal, settings) {
+  yearMask ??= document.createElement('canvas');
+  yearWall ??= document.createElement('canvas');
+  for (const canvas of [yearMask, yearWall]) if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
+
+  const NARROW = .75, TALL = 1.6, letters = [...settings.year], mask = yearMask.getContext('2d');
+  mask.clearRect(0, 0, W, h);
+  mask.font = `800 100px ${face(FONT)}`;
+  const hundred = mask.measureText(settings.year).width || 1;
+  const size = Math.min(100 * W * .9 / (hundred * NARROW), h * .72 / (TALL * .74));
+  mask.font = `800 ${size}px ${face(FONT)}`;
+  mask.textBaseline = 'middle';
+  mask.textAlign = 'left';
+  mask.fillStyle = '#fff';
+  const wide = mask.measureText(settings.year).width * NARROW, tall = size * TALL * .82;
+  const left = (W - wide) / 2, top = (h - tall) / 2;
+  // Each letter in its place, wiped on from the top.
+  const spots = [];
+  let x = left;
+  for (const letter of letters) {
+    const width = mask.measureText(letter).width * NARROW;
+    spots.push({ letter, x, width });
+    x += width;
+  }
+  const spell = (g, draw) => spots.forEach((spot, i) => {
+    if (!reveal[i]) return;
+    g.save();
+    g.beginPath();
+    g.rect(spot.x, 0, spot.width + 1, top + tall * reveal[i]);
+    g.clip();
+    g.translate(spot.x, h / 2);
+    g.scale(NARROW, TALL);
+    draw(spot.letter);
+    g.restore();
+  });
+  spell(mask, letter => mask.fillText(letter, 0, 0));
+
+  const wall = yearWall.getContext('2d'), columns = Math.max(2, letters.length * 2), rows = 4;
+  wall.globalCompositeOperation = 'source-over';
+  wall.clearRect(0, 0, W, h);
+  const cell = wide / columns, row = tall / rows;
+  for (let i = 0; i < columns * rows; i++) {
+    cover(wall, photos[i % photos.length], left + (i % columns) * cell, top + Math.floor(i / columns) * row, cell + 1, row + 1);
+  }
+  wall.globalCompositeOperation = 'destination-in';
+  wall.drawImage(yearMask, 0, 0);
+  if (picked()) {
+    // A rim in the visitor's text colour.
+    wall.globalCompositeOperation = 'source-over';
+    wall.font = mask.font;
+    wall.textBaseline = 'middle';
+    wall.textAlign = 'left';
+    wall.strokeStyle = picked();
+    wall.lineWidth = W * .012;
+    wall.lineJoin = 'round';
+    spell(wall, letter => wall.strokeText(letter, 0, 0));
+  }
+  ctx.drawImage(yearWall, 0, y);
+}
+
+function bigyear(ctx, W, H, time, photos, settings) {
+  const h = Math.min(H, Math.round(W * settings.frame)), y = Math.round((H - h) / 2);
+  const at = bigYearAt(time, photos.length, settings);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y, W, h);
+  ctx.clip();
+  if (at.phase === 'title') yearLetters(ctx, W, y, h, photos, at.reveal, settings);
+  else {
+    const soft = at.look === 'soft', kick = soft ? 0 : Math.max(0, 1 - at.since / .14);
+    ctx.globalAlpha = soft ? Math.min(1, .25 + at.since / .5) : 1;
+    picture(ctx, photos[at.photo], 0, y, W, h, 1.02 + at.since * .05 + .08 * kick * kick, settings);
+    ctx.globalAlpha = 1;
+    for (const card of at.cards) {
+      const photo = photos[card.photo], [cx, cy] = CARD_PATHS[at.look][card.slot];
+      const widest = W * (at.look === 'big' ? .76 : .44), tallest = Math.min(h * (at.look === 'big' ? .7 : .4), widest * 1.1);
+      const [w, tall] = settings.fit === 'fill' ? [widest, Math.min(tallest, widest * .66)] : containBox(photo.w, photo.h, widest, tallest);
+      const pop = 1 + .16 * Math.max(0, 1 - card.age / .12);
+      ctx.save();
+      ctx.translate(W * cx, y + h * cy);
+      ctx.scale(pop, pop);
+      shadow(ctx, W * .02, 'rgba(0,0,0,.45)');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(-w / 2, -tall / 2, w, tall);
+      ctx.shadowColor = 'transparent';
+      cover(ctx, photo, -w / 2, -tall / 2, w, tall);
+      ctx.restore();
+    }
+    if (at.fade) {
+      ctx.fillStyle = `rgba(0,0,0,${at.fade})`;
+      ctx.fillRect(0, y, W, h);
+    }
+  }
+  ctx.restore();
+}
+
+const TEMPLATES = { beat, polaroid, magazine, remember, goodbye, theend, rewind, wordcut, collage, bigyear };
 
 export function drawFrame(ctx, W, H, time, photos, settings) {
   useStyle(settings.styles?.[settings.template]);

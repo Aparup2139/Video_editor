@@ -10,11 +10,11 @@ import { copyFor } from '../public/js/render.js';
 import { rowsToSave } from '../public/js/storage.js';
 import { drawFrame } from '../public/js/templates.js';
 import { STARTERS } from '../public/js/samples.js';
-import { collageAt, lengthOf, photosNeeded, songStart, wordCutAt } from '../public/js/timelines.js';
+import { BIG_YEAR_SHOTS, bigYearAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
 import { photoTip } from '../public/js/tips.js';
 import { defaultTrack } from '../public/js/tracks.js';
 
-const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', ...Object.keys(FORMATS)];
+const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', ...Object.keys(FORMATS)];
 
 // A canvas that accepts every drawing call and counts the pictures drawn.
 function canvas(drawn) {
@@ -56,6 +56,27 @@ test('word cuts end on the sign-off, and word cuts and collage show every photo'
   }
   const settings = { ...DEFAULTS, template: 'wordcut' }, last = wordCutAt(lengthOf(5, settings) - .1, 5, settings);
   assert.deepEqual([last.big, last.word, last.photo], [true, settings.signoff, 4]);
+});
+
+test('big year spells the year from photos, then cuts in time with its reel', () => {
+  const settings = { ...DEFAULTS, template: 'bigyear', bpm: 128.5 };
+  const at = time => bigYearAt(time, 30, settings);
+  assert.equal(lengthOf(30, settings), 22);
+  assert.ok(lengthOf(30, { ...settings, bpm: 100 }) > 28, 'a slower song stretches it');
+  assert.deepEqual(at(1.3).reveal.map(Math.round), [1, 0, 0, 0]);
+  assert.deepEqual(at(7.6).reveal, [1, 1, 1, 1]);
+  assert.equal(at(10.65).cards.length, 1);
+  assert.equal(at(11.3).cards.length, 4);
+  const seen = new Set();
+  for (let time = 7.7; time < 22; time += .02) {
+    seen.add(at(time).photo);
+    at(time).cards.forEach(card => seen.add(card.photo));
+  }
+  assert.equal(seen.size, 30, 'every photo gets a turn');
+  assert.ok(at(startOf(20, settings, 30) + .2).cards.length || at(startOf(20, settings, 30) + .2).photo === 20);
+  assert.match(photoTip('bigyear', 5), /at least 20 photos.*Add 15 more/);
+  assert.match(photoTip('bigyear', 60), new RegExp(`only the first ${BIG_YEAR_SHOTS}`));
+  assert.equal(songStart(0, settings), 0);
 });
 
 test('word cuts ask for exactly one photo a word and one more', () => {
@@ -112,7 +133,7 @@ test('each default track is a sound-only file, and the visitor choice wins over 
     assert.ok(bytes.includes('soun') && !bytes.includes('vide'), `${entry.file} must be sound only`);
     assert.equal(defaultTrack(list, template, { removed: true }), null);
   }
-  for (const template of ['wordcut', 'collage']) assert.ok(template in list, `${template} has no default track`);
+  for (const template of ['wordcut', 'collage', 'bigyear']) assert.ok(template in list, `${template} has no default track`);
 });
 
 test('sample scenes never overwrite the saved photos', () => {
