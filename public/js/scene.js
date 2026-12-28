@@ -1,5 +1,5 @@
 // The 3D drum behind the title: photos circle the word like pictures in a zoetrope.
-// Plain WebGL2, no library. Everything is a flat quad: photo cards and the letters of the title.
+// Plain WebGL2, no library. Everything is a quad: photo cards, and letters stacked into thin blocks.
 
 const VERTEX = `#version 300 es
 in vec2 at;                      // -0.5 to 0.5
@@ -72,8 +72,8 @@ const out = t => 1 - (1 - t) ** 4;
 
 const FOV = .7, CAMERA = 11;
 const PACE = .2;                  // how fast the drum turns by itself, in radians a second
-const FONT = '"Instrument Serif", Georgia, serif', TRACKING = -.025; // extra space after a letter, in ems
-const CARDS = 22;
+const FONT = '"Host Grotesk", Inter, sans-serif', TRACKING = -.03; // extra space after a letter, in ems
+const CARDS = 22, SLICES = 8;     // SLICES: layers that give a letter its slim edge
 const TITLE = ['Yaad', 'reel'];   // one word, or two lines on a tall screen
 
 // Returns null when the browser has no WebGL2: the page then keeps its plain title.
@@ -117,16 +117,16 @@ export async function createScene(canvas, { calm = false } = {}) {
 
   /* ---------- the title, one texture per letter ---------- */
 
-  await document.fonts.load('400 100px "Instrument Serif"', TITLE.join('')).catch(() => {});
+  await document.fonts.load('800 100px "Host Grotesk"', TITLE.join('')).catch(() => {});
   const glyphs = {}, pen = document.createElement('canvas').getContext('2d');
-  pen.font = `100px ${FONT}`;
+  pen.font = `800 100px ${FONT}`;
   for (const letter of new Set(TITLE.join(''))) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), px = 256;
-    x.font = `${px}px ${FONT}`;
+    x.font = `800 ${px}px ${FONT}`;
     const wide = x.measureText(letter).width;
     c.width = Math.ceil(wide + 24);
     c.height = 330;
-    x.font = `${px}px ${FONT}`;
+    x.font = `800 ${px}px ${FONT}`;
     x.textBaseline = 'alphabetic';
     x.fillStyle = '#fff';
     x.fillText(letter, 12, 240);
@@ -202,7 +202,7 @@ export async function createScene(canvas, { calm = false } = {}) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, strip.length / 2);
   }
 
-  const INK = [.04, .16, .29]; // the title's navy, as in style.css
+  const FACE = [1, 1, 1], EDGE = [.1, .43, .8]; // the letters' front, and their slim edge
   function draw(now = performance.now()) {
     const age = calm ? 10 : (now - born) / 1000, time = now / 1000;
     const aspect = width / height;
@@ -214,8 +214,7 @@ export async function createScene(canvas, { calm = false } = {}) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniformMatrix4fv(u.view, false, camera);
-    // Photos behind the title fade early, so the slim letters stay easy to read.
-    gl.uniform2f(u.haze, CAMERA + mix(-1, 3, tunnel), CAMERA + mix(8.5, 24, tunnel));
+    gl.uniform2f(u.haze, CAMERA + mix(1, 3, tunnel), CAMERA + mix(10, 24, tunnel));
 
     const queue = [];
 
@@ -244,18 +243,20 @@ export async function createScene(canvas, { calm = false } = {}) {
       queue.push({ z: model[14], run: () => put(model, [w, h], picture.texture, [1, 1, 1, strength], 0, mix(1 / r, .02, tunnel)) });
     }
 
-    const fit = Math.min(across * (tall ? .8 : .74) / title.width, tall ? 2.6 : 3.05);
+    const fit = Math.min(across * (tall ? .84 : .7) / title.width, tall ? 2.5 : 2.75);
     title.letters.forEach((l, i) => {
       const enter = out(clamp((age - .25 - i * .07) / 1.5));
       const near = Math.exp(-(((l.x * fit - lookX * across * .5) / 1.7) ** 2));
       const away = smooth(.05, .62, dive), sideways = (l.x * fit) * away * 2.2;
       const model = chain(
         move(l.x * fit + sideways, l.y * fit + (l.y || (i % 2 ? .5 : -.5)) * away * 3 + (tall ? .4 : .3), mix(-26, 0, enter) + near * .7 + away * (CAMERA + 1.5)),
-        turnY(mix(3.4, 0, enter) + Math.sin(time * .8 - i * .45) * .1 + lookX * .3 + away * (i % 2 ? 1 : -1) * .8),
+        turnY(mix(3.4, 0, enter) + Math.sin(time * .8 - i * .45) * .16 + lookX * .3 + away * (i % 2 ? 1 : -1) * .8),
         turnX(Math.sin(time * .6 + i * .6) * .07 - lookY * .2 + away * .6),
         scale(fit, fit, fit));
       queue.push({ z: model[14] * .999 + .01, run: () => {
-        put(model, [l.w, l.h], l.texture, [...INK, enter * (1 - smooth(.42, .62, dive))], 1);
+        const strength = enter * (1 - smooth(.42, .62, dive));
+        for (let s = SLICES; s >= 0; s--)
+          put(multiply(model, move(0, 0, -s * .012)), [l.w, l.h], l.texture, [...(s ? EDGE : FACE), strength], 1);
       } });
     });
 
