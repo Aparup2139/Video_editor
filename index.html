@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yaadreel: turn your photos into reels</title>
+<meta name="description" content="Yaadreel turns your photos into reels with templates and music, free and in your browser. Your photos never leave your device.">
+<meta property="og:title" content="Yaadreel">
+<meta property="og:description" content="Turn your photos into reels with templates and music. Free, open source, and your photos never leave your device.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#86cdfb">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/host-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Less motion for visitors whose system asks for it, until they choose for themselves.
+{
+  let choice = null;
+  try { choice = localStorage.getItem('recap-motion'); } catch { /* not remembered */ }
+  document.documentElement.classList.toggle('calm', choice ? choice === 'calm' : matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.jsx"></script>
+<noscript><p class="noscript">This tool needs JavaScript.</p></noscript>
+</body>
+</html>

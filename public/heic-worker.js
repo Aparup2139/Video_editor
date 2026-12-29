@@ -2,7 +2,7 @@
 /* global importScripts, libheif */
 
 const LARGEST = 4096; // the longer side of the JPG; reels never need more
-const FOLDER = '../vendor/libheif/';
+const FOLDER = 'vendor/libheif/';
 
 importScripts(`${FOLDER}libheif.js`);
 const ready = libheif({ locateFile: name => new URL(FOLDER + name, self.location.href).href });

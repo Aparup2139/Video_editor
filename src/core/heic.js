@@ -40,7 +40,7 @@ function stop() {
   worker = null;
 }
 function start() {
-  worker = new Worker(new URL('./heic-worker.js', import.meta.url));
+  worker = new Worker(new URL('heic-worker.js', document.baseURI)); // in public/, beside the decoder it loads
   worker.onmessage = ({ data: { id, blob, error } }) => finish(id, job => (blob ? job.resolve(blob) : job.reject(new Error(error))));
   worker.onerror = event => { // it could not start, or ran out of memory
     stop();

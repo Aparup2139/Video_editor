@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, HOLD_START, cameraAt, clampSpot, duration, ease } from '../public/js/motion.js';
+import { DEFAULTS, HOLD_START, cameraAt, clampSpot, duration, ease } from '../src/core/motion.js';
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} is not close to ${b}`);
 const spots = [[.6, .2], [.1, .9], [.5, .5], [0, 1]];

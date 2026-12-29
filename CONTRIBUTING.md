@@ -1,6 +1,6 @@
 # Contributing to Yaadreel
 
-Thank you for helping. You need Git, Python 3, Node 20 or newer, and a browser. There is nothing to install or build.
+Thank you for helping. You need Git, Node 22.12 or newer, and a browser.
 
 - [Your first change](#your-first-change)
 - [Add a viral format](#add-a-viral-format) (the best place to start)
@@ -27,18 +27,20 @@ New work lands on a branch called `changes`, and moves to `main`, the live site,
    git switch -c my-change --no-track upstream/changes
    ```
 
-2. Start the site, and open <http://localhost:8000>:
+2. Start the site, and open <http://localhost:5173>:
 
    ```sh
-   python3 -m http.server 8000 --directory public
+   npm install
+   npm run dev
    ```
 
-3. Make your change and reload the page. If you still see the old version, reload with Ctrl+Shift+R, or Cmd+Shift+R on a Mac.
+3. Make your change. The page updates by itself when you save a file.
 
-4. Run the tests:
+4. Run the tests, and check that the site still builds:
 
    ```sh
    npm test
+   npm run build
    ```
 
 5. Commit, push, and open a pull request. GitHub suggests `main` as the base, so change it to `changes`. Say what changed and why. For anything you can see, add a screenshot or a short recording.
@@ -54,7 +56,7 @@ git merge upstream/changes
 
 A viral format is a list of shots and a function that draws one of them. This adds one called Postcards, which shows a line of text on each photo.
 
-**1. Describe it** in `FORMATS`, in `public/js/formats.js`:
+**1. Describe it** in `FORMATS`, in `src/core/formats.js`:
 
 ```js
 postcard: {
@@ -75,7 +77,7 @@ postcard: {
 | `labels` | What each box is called on the page. Every box you use needs one |
 | `plan` | The list of shots: seconds, which photo, and which text. `eachLine(2, 2)` gives each line two seconds |
 
-**2. Draw it** in `public/js/viral.js`, under the same name, and add that name to `LOOKS` at the end of the file:
+**2. Draw it** in `src/core/viral.js`, under the same name, and add that name to `LOOKS` at the end of the file:
 
 ```js
 function postcard(ctx, W, H, shot, photos) {
@@ -89,14 +91,14 @@ function postcard(ctx, W, H, shot, photos) {
 - Draw words with `say`, `write` or `put`, so they take the visitor's font and colours.
 - Never use `Math.random()` or the clock. The same time must always draw the same picture, or the video will not match the preview. `random` in `brush.js` gives fixed numbers.
 
-**3. Tell the page which style controls to offer**, in `public/js/style.js`:
+**3. Tell the page which style controls to offer**, in `src/core/style.js`:
 
 - Words that float over the photo should be movable. Wrap their height in `moved`, as above, and add the format to `MOVES`.
 - If nothing in the format takes the highlight colour, add it to `NO_HIGHLIGHT`. Postcards stays out of that list, because text in a box (`look: 'label'`) does take it.
 
 **4. Finish up:**
 
-- Add a few search words in `ALSO`, in `public/js/find.js`.
+- Add a few search words in `ALSO`, in `src/core/find.js`.
 - Raise the number of formats in `tests/reels.test.js` by one.
 - Add it to the list of templates in `README.md`, and update the counts there.
 
@@ -106,12 +108,12 @@ The card, text boxes and photo tip appear by themselves. `npm test` then plays t
 
 The fifteen photo templates have their own timing and controls, so they touch more files.
 
-1. Draw it in `public/js/templates.js`, and add it to `TEMPLATES` near the end.
-2. Give it a name and note in the `template` list in `public/index.html`.
-3. Set its timing in `public/js/timelines.js`. If photos change on the beat, add it to `BEATS`. If not, add it to the list in `isZoom`, or it will be timed like Zoom out. Give `lengthOf` and `startOf` a case if the defaults do not fit.
-4. In `public/index.html`, add its name to the `data-for` of each control it uses.
-5. Say how many photos suit it, in `RANGES` in `public/js/tips.js`, and add search words in `public/js/find.js`.
-6. Update `MOVES` and `NO_HIGHLIGHT` in `public/js/style.js`, as for a viral format.
+1. Draw it in `src/core/templates.js`, and add it to `TEMPLATES` near the end.
+2. Give it a name and note in `PHOTO_TEMPLATES`, in `src/core/catalog.js`.
+3. Set its timing in `src/core/timelines.js`. If photos change on the beat, add it to `BEATS`. If not, add it to the list in `isZoom`, or it will be timed like Zoom out. Give `lengthOf` and `startOf` a case if the defaults do not fit.
+4. In `src/components/Edit.jsx`, add its name to the `templates` of each control it uses.
+5. Say how many photos suit it, in `RANGES` in `src/core/tips.js`, and add search words in `src/core/find.js`.
+6. Update `MOVES` and `NO_HIGHLIGHT` in `src/core/style.js`, as for a viral format.
 7. Add its name to the lists at the top of `tests/choices.test.js` and `tests/reels.test.js`.
 
 ## Add a sample photo
@@ -119,7 +121,7 @@ The fifteen photo templates have their own timing and controls, so they touch mo
 Only add photos you took yourself, or whose license allows use on a public website.
 
 1. Put the file in `public/photos`.
-2. Add its name at the **end** of `STARTERS` in `public/js/samples.js`. The viral formats pick their samples by position, so inserting one earlier changes their pictures.
+2. Add its name at the **end** of `STARTERS` in `src/core/samples.js`. The viral formats pick their samples by position, so inserting one earlier changes their pictures.
 3. Write where it came from in [`public/photos/README.md`](public/photos/README.md).
 
 ## Add a default song
@@ -128,32 +130,33 @@ Only add music you have the right to share. A short edit of someone else's song 
 
 ## Add a setting
 
-1. Add it with its starting value to `DEFAULTS` in `public/js/motion.js`.
-2. Add a control with the same `id` to `public/index.html`. Its `data-for` lists the templates that use it.
-3. If its value is text, add it to `TEXT` in `public/js/main.js`. Everything else is read as a number.
+1. Add it with its starting value to `DEFAULTS` in `src/core/motion.js`.
+2. Add a control with the same `id` to `src/components/Edit.jsx`: `Text`, `Lines`, `Slider` or `Choice`. Its `templates` lists the templates that use it, or `viral` for every viral format.
 
 Saving, undo and redo pick it up by themselves.
 
 ## Rules that keep the site working
 
-- **No build step, and no new libraries.** The two in `public/vendor` cover what browsers cannot do alone.
+- **Keep React out of `src/core`.** Those files make the videos, and the tests run them without a page.
+- **Do not re-render React on every frame.** The preview's time lives in `player.js`, and movement in Motion values or `useFrame`.
+- **Ask before adding a library.** Visitors have to download it.
 - **Photos never leave the device.** Do not add uploads, analytics, or scripts and fonts from other sites.
 - **One `drawFrame`.** The preview and the export both use it. Do not draw anything in only one of them.
 - **Keep the storage name `zoom-out-reel`** in `storage.js`. It is the project's old name, but changing it would lose every visitor's saved photos.
-- **Respect the calmer page.** Movement that is only decoration should stop when `calm` in `effects.js` is on.
+- **Respect the calmer page.** Movement that is only decoration should stop when `calm` in `src/effects.js` is on.
 - **Keep it usable without a mouse.** Controls need a label and must work with the keyboard.
 
 For code style, follow the file you are in: two spaces, single quotes, semicolons, and short comments that say why.
 
 ## For maintainers
 
-**Reviewing.** Pull requests go to `changes`. If one points to `main`, press Edit beside its title and pick `changes`. GitHub runs `npm test` on every pull request. For someone's first one, you may need to press "Approve and run workflows". The tests check timing and drawing calls, not how things look, so also open the branch, play the template, and save a video.
+**Reviewing.** Pull requests go to `changes`. If one points to `main`, press Edit beside its title and pick `changes`. GitHub runs the tests and the build on every pull request. For someone's first one, you may need to press "Approve and run workflows". The tests check timing and drawing calls, not how things look, so also open the branch, play the template, and save a video.
 
-**When pull requests overlap.** Most conflicts happen in `main.js`, `index.html`, `style.css` and the lists that every template joins. Merge one, then ask the others to merge `changes` into their branch.
+**When pull requests overlap.** Most conflicts happen in `studio.js`, `Edit.jsx`, `styles.css` and the lists that every template joins. Merge one, then ask the others to merge `changes` into their branch.
 
-**Publishing.** The site is a Render static site that serves `public` from `main`. To publish, open a pull request from `changes` to `main`, try it, and merge it with "Create a merge commit". Squashing or rebasing would make the two branches drift apart. Keep `changes` afterwards. To undo a release, use Revert on the merged pull request, then merge `main` back into `changes`.
+**Publishing.** The site is a Render static site. It builds `main` with `npm ci && npm run build` and serves `dist`. To publish, open a pull request from `changes` to `main`, try it, and merge it with "Create a merge commit". Squashing or rebasing would make the two branches drift apart. Keep `changes` afterwards. To undo a release, use Revert on the merged pull request, then merge `main` back into `changes`.
 
 **Now and then:**
 
-- To update a library, replace its files in `public/vendor`, then change its version in the README. `libheif.js` and `libheif.wasm` go together.
+- Update the libraries with `npm update`, then run the tests, open the page and save a video. The HEIC decoder is separate: replace `libheif.js` and `libheif.wasm` in `public/vendor/libheif` together, then change its version in the README.
 - The pictures in `docs` use the landscapes drawn by `samples.js`, which show when the sample photos cannot load. That way they need no photo credits.

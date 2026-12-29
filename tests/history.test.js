@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHistory, putBack, rowOf } from '../public/js/history.js';
-import { isHeic, isWide } from '../public/js/heic.js';
+import { createHistory, putBack, rowOf } from '../src/core/history.js';
+import { isHeic, isWide } from '../src/core/heic.js';
 
 const photo = () => ({ mips: [], spot: [.5, .2], focus: [.5, .5], zoom: 1, hold: 1 });
 const step = (settings, photos = []) => ({ settings, photos: photos.map(rowOf), songs: {}, chosen: {}, selected: 0 });

@@ -128,25 +128,27 @@ Each comes with its own song.
 
 ## Run it locally
 
-You need Git and Python 3. There is nothing to install or build.
+You need Git and Node 22.12 or newer.
 
 ```sh
 git clone https://github.com/Aparup2139/Video_editor.git
 cd Video_editor
-python3 -m http.server 8000 --directory public
+npm install
+npm run dev
 ```
 
-Open <http://localhost:8000>. Edit a file, reload the page, and you see the change. Opening `index.html` directly will not work, because browsers only load JavaScript modules from a server.
+Open <http://localhost:5173>. Edit a file and the page updates by itself.
 
-To run the tests, use Node 20 or newer:
-
-```sh
-npm test
-```
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the site while you work on it |
+| `npm test` | Runs the tests |
+| `npm run build` | Makes the finished site in `dist` |
+| `npm run preview` | Shows that finished site |
 
 ## How it works
 
-Yaadreel is plain HTML, CSS and JavaScript. Everything the site serves is in `public/`.
+Yaadreel is a React site built with Vite. It has no server: React draws the page, and the videos are drawn by plain JavaScript in `src/core`, which does not depend on React.
 
 ```mermaid
 flowchart LR
@@ -161,20 +163,46 @@ flowchart LR
 
 The one idea to know: **a template is a function that draws a single moment.** `drawFrame` in `templates.js` gets a time in seconds and draws that frame on a canvas. The preview and the export both call it, so what you see is what you save.
 
+The page moves with these libraries:
+
+| Library | What it does here |
+| --- | --- |
+| [React Three Fiber](https://r3f.docs.pmnd.rs) and [three.js](https://threejs.org) | The ring of photos and the 3D title |
+| [Motion](https://motion.dev) | The leaning phone, the template carousel, headings, panels and buttons |
+| [dnd-kit](https://dndkit.com) | Dragging photos into a new order |
+| [Zustand](https://zustand.docs.pmnd.rs) | Holds the photos and settings that the components share |
+
 <details>
 <summary><b>What each file does</b></summary>
 
-All of these are in `public/js`. Files marked ✓ are calculations that never touch the page, which makes them the easiest to read and test.
+#### The page, in `src`
+
+| File | What it does |
+| --- | --- |
+| `main.jsx`, `App.jsx` | Start the page and put its parts together |
+| `studio.js` | Everything the page knows and can do: photos, settings, songs, undo and export |
+| `player.js` | The preview's clock |
+| `cards.js` | Draws the template cards, and picks what the ring of photos shows |
+| `effects.js` | The pointer's position, and the choice of less animation |
+| `styles.css` | The look. The page's colours are the variables at the top |
+| `components/Hero.jsx` | The top of the page |
+| `components/Drum.jsx`, `drumShader.js` | The 3D ring and title, and how they are painted |
+| `components/Templates.jsx` | The template picker and search |
+| `components/Stage.jsx` | The phone, its player, and saving the video |
+| `components/Photos.jsx` | The photo strip, crop and Zoom out spot |
+| `components/Edit.jsx` | Music, words, timing and look |
+| `components/ui.jsx` | Headings, panels, buttons and fields that the rest is built from |
+
+#### The videos, in `src/core`
+
+Files marked ✓ are calculations that never touch the page, which makes them the easiest to read and test.
 
 | File | What it does | |
 | --- | --- | --- |
-| **The page** | | |
-| `main.js` | Connects the controls, photos, preview and export | |
-| `scene.js` | The ring of photos and the 3D title, in plain WebGL2 | |
-| `effects.js` | The leaning phone, the template carousel and the moving headings | |
 | **Timing** | | |
 | `motion.js` | The settings and their defaults, easing, and the Zoom out camera | ✓ |
 | `timelines.js` | When each photo shows in the photo templates | ✓ |
+| `catalog.js` | The list of templates | ✓ |
 | `formats.js` | The viral formats: words, photos and timing | ✓ |
 | `beats.js` | Finds the tempo and first beat of a song | ✓ |
 | **Drawing** | | |
@@ -185,7 +213,7 @@ All of these are in `public/js`. Files marked ✓ are calculations that never to
 | `style.js` | The visitor's font, colours and text position | ✓ |
 | **Photos and songs** | | |
 | `photos.js` | Opens photos and finds an empty spot in each | |
-| `heic.js`, `heic-worker.js` | Turn HEIC photos into JPGs where the browser cannot open them | |
+| `heic.js` | Turns HEIC photos into JPGs where the browser cannot open them, with `public/heic-worker.js` | |
 | `samples.js` | The sample photos shown before you add your own | |
 | `audio.js` | Plays the song and cuts it for the export | |
 | `tracks.js` | Decides whether a template's default song plays | ✓ |
@@ -207,17 +235,17 @@ All of these are in `public/js`. Files marked ✓ are calculations that never to
 
 | Path | What is in it |
 | --- | --- |
-| `public/index.html` | The page and all its controls |
-| `public/css/style.css` | The look. The page's colours are the variables at the top |
+| `index.html` | The page's title and description, and where React starts |
 | `public/photos` | Sample photos, with a [guide](public/photos/README.md) |
 | `public/tracks` | Default songs, with a [guide](public/tracks/README.md) |
 | `public/fonts` | Host Grotesk and Inter |
-| `public/vendor` | The two outside libraries: mp4-muxer and libheif |
+| `public/vendor/libheif` | The HEIC decoder |
 | `tests` | The tests that `npm test` runs |
 | `docs` | The pictures in this file |
 | `CONTRIBUTING.md` | How to change things, step by step |
+| `vite.config.js` | Build settings |
 | `render.yaml` | Hosting settings for Render |
-| `.github/workflows/test.yml` | Runs the tests on every pull request |
+| `.github/workflows/test.yml` | Runs the tests and the build on every pull request |
 
 </details>
 
@@ -240,14 +268,14 @@ Made by [Aparup](https://github.com/Aparup2139), [Avash](https://github.com/cove
 
 On [Render](https://render.com), choose New, then Blueprint, and pick your copy of this repository. `render.yaml` holds the settings.
 
-Any static host works. Serve the `public` folder with no build command, over HTTPS, because browsers only allow video encoding on secure pages.
+Any static host works. Run `npm install && npm run build` and serve the `dist` folder over HTTPS, because browsers only allow video encoding on secure pages.
 
 ## Credits and license
 
 The code is under the [MIT License](LICENSE). That does not cover the sample photos, the songs, the fonts or the HEIC decoder.
 
 - The Zoom out template is modelled on [a reel by @_random_glimmers](https://www.instagram.com/p/DhWhTAIBHiP/). This project is not affiliated with them and uses none of their photos or music.
-- [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 by Vanilagy, MIT
+- [React](https://react.dev), [Vite](https://vite.dev), React Three Fiber, three.js, Motion, dnd-kit, Zustand, and [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy, all MIT
 - [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) by struktur AG, LGPL 3, unmodified, as built by [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7
 - [Host Grotesk](https://github.com/Element-Type/HostGrotesk) and [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1
 - Sample photos: see [their sources](public/photos/README.md). Some are not known yet, so replace the photos and songs if you host your own copy.

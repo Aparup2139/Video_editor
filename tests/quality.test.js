@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BITRATE, createQuality } from '../public/js/quality.js';
+import { BITRATE, createQuality } from '../src/core/quality.js';
 
 // Encodes `seconds` of frames whose size at quantizer 20 is `mbps`, halving every 6 steps as H.264 does.
 // Sizes are reported a few frames late, as a real encoder does. Returns the average Mbps and the quantizers.

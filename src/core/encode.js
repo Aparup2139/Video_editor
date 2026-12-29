@@ -1,6 +1,6 @@
 // Makes the video file in the browser: WebCodecs to MP4, or MediaRecorder where that is missing.
 
-import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
+import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { FPS } from './motion.js';
 import { drawFrame } from './templates.js';
 import { lengthOf, timed } from './timelines.js';

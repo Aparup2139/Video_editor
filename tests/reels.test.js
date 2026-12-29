@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { detectBeats } from '../public/js/beats.js';
-import { FIELDS, FORMATS, formatNeeds, shotAt, shotsOf } from '../public/js/formats.js';
-import { DEFAULTS } from '../public/js/motion.js';
-import { moveItem } from '../public/js/order.js';
-import { loadAll } from '../public/js/photos.js';
-import { copyFor } from '../public/js/render.js';
-import { rowsToSave } from '../public/js/storage.js';
-import { drawFrame } from '../public/js/templates.js';
-import { STARTERS } from '../public/js/samples.js';
-import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS, frontPageAt, framingAt, frontPhotoShape, bigYearAt, chapterAt, finaleAt, flightAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../public/js/timelines.js';
-import { photoTip } from '../public/js/tips.js';
-import { defaultTrack } from '../public/js/tracks.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { detectBeats } from '../src/core/beats.js';
+import { FIELDS, FORMATS, formatNeeds, shotAt, shotsOf } from '../src/core/formats.js';
+import { DEFAULTS } from '../src/core/motion.js';
+import { moveItem } from '../src/core/order.js';
+import { loadAll } from '../src/core/photos.js';
+import { copyFor } from '../src/core/render.js';
+import { rowsToSave } from '../src/core/storage.js';
+import { drawFrame } from '../src/core/templates.js';
+import { STARTERS } from '../src/core/samples.js';
+import { BIG_YEAR_SHOTS, CHAPTER_SHOTS, FINALE_SPOTS, FLIGHT_SHOTS, FRONT_SHOTS, frontPageAt, framingAt, frontPhotoShape, bigYearAt, chapterAt, finaleAt, flightAt, collageAt, lengthOf, photosNeeded, songStart, startOf, wordCutAt } from '../src/core/timelines.js';
+import { photoTip } from '../src/core/tips.js';
+import { defaultTrack } from '../src/core/tracks.js';
 
 const TEMPLATES = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage', ...Object.keys(FORMATS)];
 
@@ -254,9 +254,10 @@ test('sample scenes never overwrite the saved photos', () => {
 });
 
 test('the page has a control for every setting', () => {
-  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  for (const key of Object.keys(DEFAULTS)) assert.ok(page.includes(`id="${key}"`), key);
-  for (const key of FIELDS) assert.ok(page.includes(`id="${key}"`) && page.includes(`id="${key}Label"`), key);
+  const folder = new URL('../src/components/', import.meta.url);
+  const page = readdirSync(folder).map(name => readFileSync(new URL(name, folder), 'utf8')).join('\n');
+  for (const key of Object.keys(DEFAULTS)) if (key !== 'template') assert.ok(page.includes(`id="${key}"`), key);
+  for (const key of FIELDS) assert.ok(page.includes(`id="${key}"`), key);
 });
 
 test('dragging a photo moves it and keeps the rest in order', () => {

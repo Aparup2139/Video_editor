@@ -2,13 +2,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitting, matches } from '../public/js/find.js';
-import { FORMATS, formatNeeds } from '../public/js/formats.js';
-import { DEFAULTS, cameraAt } from '../public/js/motion.js';
-import { cropOf } from '../public/js/render.js';
-import { MOVES, NO_HIGHLIGHT, boxed, contrast, useStyle } from '../public/js/style.js';
-import { drawFrame } from '../public/js/templates.js';
-import { beatAt, lengthOf, pageAt, startOf, timed } from '../public/js/timelines.js';
+import { fitting, matches } from '../src/core/find.js';
+import { FORMATS, formatNeeds } from '../src/core/formats.js';
+import { DEFAULTS, cameraAt } from '../src/core/motion.js';
+import { cropOf } from '../src/core/render.js';
+import { MOVES, NO_HIGHLIGHT, boxed, contrast, useStyle } from '../src/core/style.js';
+import { drawFrame } from '../src/core/templates.js';
+import { beatAt, lengthOf, pageAt, startOf, timed } from '../src/core/timelines.js';
 
 const CLASSIC = ['zoom', 'polaroid', 'beat', 'magazine', 'remember', 'goodbye', 'theend', 'rewind', 'wordcut', 'collage', 'bigyear', 'chapter', 'finale', 'flight', 'frontpage'];
 const TEMPLATES = [...CLASSIC, ...Object.keys(FORMATS)];
@@ -117,10 +117,10 @@ test('suggests the templates that fit a number of photos, or the closest ones', 
 
 test('every template has a section, and those with a song share one', async () => {
   const { readFileSync } = await import('node:fs');
-  const { GROUPS, FORMATS, groupOf } = await import('../public/js/formats.js');
+  const { GROUPS, FORMATS, groupOf } = await import('../src/core/formats.js');
   const songs = JSON.parse(readFileSync(new URL('../public/tracks/tracks.json', import.meta.url), 'utf8'));
-  const all = [...readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
-    .match(/<select id="template"[\s\S]*?<\/select>/)[0].matchAll(/value="(\w+)"/g)].map(m => m[1]);
+  const { PHOTO_TEMPLATES } = await import('../src/core/catalog.js');
+  const all = PHOTO_TEMPLATES.map(({ id }) => id);
   assert.deepEqual([...all, ...Object.keys(FORMATS)].filter(t => groupOf(t) === 'reels').sort(), Object.keys(songs).sort());
   for (const t of [...all, ...Object.keys(FORMATS)]) assert.ok(groupOf(t) in GROUPS, `${t} is in no section`);
 });
