@@ -6,6 +6,7 @@ import { photoGap } from './tips.js';
 
 // Other words people may search for, beyond the name, the note and the sample words.
 const ALSO = {
+  velocity: 'slow motion speed ramp edit', diary: 'cinematic travel vlog trip film', pulse: 'beat sync montage music rhythm',
   zoom: 'infinite nested calm travel', polaroid: 'print table retro memories', beat: 'fast music party', magazine: 'cover fashion editorial',
   remember: 'year recap movie credits', goodbye: 'farewell year recap retro film', theend: 'movie credits year recap', rewind: 'year recap tape vhs calendar months',
   wordcut: 'lyrics song captions fast', collage: 'scrapbook friends many photos', bigyear: 'travel trip recap letters montage', chapter: 'the end movie film credits tunnel recap', finale: 'season wrap goodnight collage pile friends recap', flight: 'travel trip recap airplane plane city words zoom', frontpage: 'newspaper headline news goodbye welcome new year credits recap',

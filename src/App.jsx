@@ -11,7 +11,7 @@ import { Templates } from './components/Templates.jsx';
 import { Panel } from './components/ui.jsx';
 
 // Some computers leave HEIC out of “images”. Phones do not, and an iPhone asked for HEIC would stop making JPGs itself.
-const PHOTOS = matchMedia('(pointer: coarse)').matches ? 'image/*' : 'image/*,.heic,.heif';
+const PHOTOS = matchMedia('(pointer: coarse)').matches ? 'image/*,video/*' : 'image/*,video/*,.heic,.heif,.mov,.m4v,.webm';
 
 // Listens on the whole window for as long as the page is open.
 function useWindow(events) {
@@ -26,7 +26,7 @@ function useWindow(events) {
 
 function onKey(e) {
   unlock();
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.target.matches?.('input:not([type=range], [type=color]), textarea')) return; // text boxes have their own undo
+  if (e.target.closest?.('dialog') || !(e.metaKey || e.ctrlKey) || e.altKey || e.target.matches?.('input:not([type=range], [type=color]), textarea')) return; // text boxes have their own undo
   const key = e.key.toLowerCase();
   if (key !== 'z' && !(key === 'y' && e.ctrlKey)) return;
   e.preventDefault();
@@ -49,7 +49,7 @@ export default function App() {
     drop: async e => {
       e.preventDefault();
       setOver(false);
-      const files = [...e.dataTransfer.files], isAudio = f => /^(audio|video)\//.test(f.type); // a video clip lends its sound
+      const files = [...e.dataTransfer.files], isAudio = f => /^audio\//.test(f.type);
       await addSong(files.find(isAudio));
       addFiles(files.filter(f => !isAudio(f)));
     },

@@ -37,6 +37,21 @@ const eachPhoto = s => ({ lines, count }) => Array.from({ length: count }, (_, i
 // `sample` orders the starter photos: 0 canyon, 1 beach, 2 rooftop, 3 meadow, 4 tyres, 5 bikes, 6 water, 7 arcade.
 // `needs` gives an exact number of photos, `best` a range. Set one of them.
 export const FORMATS = {
+  velocity: {
+    name: 'Velocity cuts', note: 'Speed ramps and punch-in transitions', group: 'video', sample: [5, 7, 2, 6], best: [1, 10],
+    words: { head: '', lines: 'MOVE\nFASTER\nSTAY\nWILD', end: '' },
+    labels: { lines: 'Beat captions' }, plan: eachPhoto(1.6),
+  },
+  diary: {
+    name: 'Travel diary', note: 'Cinematic mini vlog with film borders', group: 'video', sample: [0, 3, 1, 2], best: [1, 8],
+    words: { head: 'A weekend away', lines: 'the open road\ngolden hour\nby the sea\ncity lights', end: '' },
+    labels: { head: 'Film title', lines: 'Scene captions' }, plan: eachPhoto(3.2),
+  },
+  pulse: {
+    name: 'Beat montage', note: 'Fast cuts with a rhythmic zoom and progress bars', group: 'video', sample: [0, 5, 7, 3, 1, 6, 2, 4], best: [1, 16],
+    words: { head: '', lines: 'GOOD DAYS\nLATE NIGHTS', end: '' },
+    labels: { lines: 'Beat captions' }, plan: eachPhoto(.85),
+  },
   /* ---------- the first set ---------- */
   pov: {
     name: 'POV', note: 'One line, then the reaction', group: 'friends', sample: [7, 5, 1], best: [2, 6],
@@ -276,7 +291,7 @@ export const FORMATS = {
 };
 
 export const GROUPS = {
-  reels: 'Insta viral reels', classic: 'Basic photo templates',
+  video: 'Video edits', reels: 'Insta viral reels', classic: 'Basic photo templates',
   friends: 'Funny with friends',
   versus: 'This or that',
   reveal: 'Big reveal',

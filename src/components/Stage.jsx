@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { animate, motion, useAnimationFrame, useInView, useSpring, useTransform } from 'motion/react';
-import { drawFrame } from '../core/templates.js';
+import { createRenderer } from '../core/clips.js';
 import { GLIDE, calm, pointerX, pointerY, toward } from '../effects.js';
 import { player } from '../player.js';
 import { castOf, fewest, make, redo, saveCover, seek, setPlaying, share, totalOf, turnPhone, undo, useStudio } from '../studio.js';
@@ -24,11 +24,31 @@ function Phone({ result }) {
   });
   useEffect(() => { if (calm) flip.jump(showingVideo ? 180 : 0); else flip.set(showingVideo ? 180 : 0); }, [showingVideo, flip]);
 
-  useEffect(() => player.subscribe(time => {
-    const state = useStudio.getState();
-    if (!view.current || !state.photos.length || (state.playing && !seen)) return;
-    drawFrame(view.current.getContext('2d'), view.current.width, view.current.height, time, castOf(state), state.settings);
-  }), [seen]);
+  useEffect(() => {
+    let last, render, drawing = false, queued = false, disposed = false;
+    // A decoder may take longer than a display frame. Skip intermediate requests while seeking.
+    const paint = async time => {
+      const state = useStudio.getState();
+      if (disposed || !view.current || !state.photos.length || state.making || (state.playing && !seen)) return;
+      if (drawing) { queued = true; return; }
+      drawing = true;
+      try {
+        if (last?.photos !== state.photos || last?.settings !== state.settings) {
+          render = createRenderer(view.current.getContext('2d'), castOf(state), state.settings);
+          last = state;
+        }
+        await render(time);
+      } catch (error) {
+        console.warn('Video preview failed', error);
+      } finally {
+        drawing = false;
+        if (queued) { queued = false; paint(player.time); }
+      }
+    };
+    const unsubscribe = player.subscribe(paint);
+    paint(player.time);
+    return () => { disposed = true; unsubscribe(); };
+  }, [seen]);
 
   // A new template fades in.
   const first = useRef(true);

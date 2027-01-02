@@ -11,7 +11,7 @@ import { player } from '../player.js';
 import { pickTemplate, search, showGroup, shownTemplates, stepTemplate, useStudio } from '../studio.js';
 import { Heading } from './ui.jsx';
 
-export const photoCount = n => `${n} ${n > 1 ? 'photos' : 'photo'}`;
+export const photoCount = n => `${n} ${n > 1 ? 'items' : 'item'}`;
 const hovered = { template: null, since: 0 }; // the card under the pointer plays by itself
 
 const Card = memo(function Card({ id, name, note, shown, picked, busy, middle }) {

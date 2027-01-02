@@ -2,6 +2,7 @@
 // { mips, w, h, spot, focus, zoom, hold, blob?, sample? }
 // `focus` and `zoom` are the crop (see cropOf), and `hold` is how many times longer than usual it stays.
 
+import { isVideo, openClip } from './clips.js';
 import { cropOf } from './render.js';
 import { sideFor } from './motion.js';
 import { heicToJpeg, isHeic } from './heic.js';
@@ -37,6 +38,12 @@ const open = blob => createImageBitmap(blob, { imageOrientation: 'from-image' })
 // Throws if the file cannot be opened. A HEIC photo that the browser cannot decode is kept as a
 // JPG, so that it opens quickly from then on. `count` is how many photos the reel will hold.
 export async function loadPhoto(blob, settings, extra = {}, count = 1) {
+  if (isVideo(blob) || extra.trimIn != null) {
+    const video = await openClip(blob);
+    return makePhoto(video, video.videoWidth, video.videoHeight, settings, {
+      trimIn: 0, trimOut: video.duration, speed: 1, ...extra, blob, clip: { video },
+    }, count);
+  }
   let bitmap;
   try { bitmap = await open(blob); } catch (error) {
     if (!isHeic(new Uint8Array(await blob.slice(0, 256).arrayBuffer()))) throw error;

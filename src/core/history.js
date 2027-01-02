@@ -7,7 +7,7 @@ const STEPS = 100;  // how far back it goes
 const ABSENT = 12;  // removed photos it may keep in memory
 const PAUSE = 1200; // ms; the same control used again within this time is one step, as when typing
 
-const FIELDS = ['spot', 'focus', 'zoom', 'hold'];
+const FIELDS = ['spot', 'focus', 'zoom', 'hold', 'trimIn', 'trimOut', 'speed'];
 
 export const rowOf = photo => ({ photo, ...Object.fromEntries(FIELDS.map(field => [field, photo[field]])) });
 // Puts a photo back as it was in a step.
@@ -16,7 +16,7 @@ export const putBack = ({ photo, ...fields }) => Object.assign(photo, fields);
 // `selected` alone is not a change: looking at another photo is nothing to undo.
 export function same(a, b) {
   const plain = step => JSON.stringify([step.settings, step.photos.map(({ photo, ...fields }) => fields),
-    Object.entries(step.songs).map(([template, song]) => [template, song.name, song.bpm, song.offset])]);
+    Object.entries(step.songs).map(([template, song]) => [template, song.name, song.bpm, song.offset, song.start, song.library?.id])]);
   return a.photos.length === b.photos.length && a.photos.every((row, i) => row.photo === b.photos[i].photo) && plain(a) === plain(b);
 }
 

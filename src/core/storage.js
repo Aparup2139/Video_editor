@@ -34,7 +34,8 @@ export async function loadPhotos() {
 // What to store, or null to leave storage alone. Samples show when nothing was read, which
 // can also mean the read was too slow, so they must never replace what is saved.
 export function rowsToSave(photos) {
-  return photos.some(p => p.sample) ? null : photos.map(({ blob, spot, focus, zoom, hold }) => ({ blob, spot, focus, zoom, hold }));
+  return photos.some(p => p.sample) ? null : photos.map(({ blob, spot, focus, zoom, hold, clip, trimIn, trimOut, speed }) =>
+    ({ blob, spot, focus, zoom, hold, ...(clip && { trimIn, trimOut, speed }) }));
 }
 
 let timer;
@@ -55,6 +56,6 @@ export async function loadSong(template) {
 export function saveSong(template, song) {
   // `removed` remembers that the visitor turned a default song off.
   const row = song && (song.removed ? { removed: true }
-    : { blob: song.blob, name: song.name, bpm: song.bpm, heard: song.heard, offset: song.offset });
+    : { blob: song.blob, name: song.name, bpm: song.bpm, heard: song.heard, offset: song.offset, start: song.start, library: song.library });
   database('readwrite', s => (row ? s.put(row, `song-${template}`) : s.delete(`song-${template}`))).catch(() => {});
 }

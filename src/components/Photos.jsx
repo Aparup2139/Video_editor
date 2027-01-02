@@ -10,7 +10,7 @@ import { followsSong, photosNeeded } from '../core/timelines.js';
 import { formatNeeds } from '../core/formats.js';
 import { openingLine, photoTip } from '../core/tips.js';
 import { calm, smoothly } from '../effects.js';
-import { autoSpot, cropDone, cropStart, dropPhoto, fewest, fillScreen, frameShapeOf, hold, holdMatters, isFormat, moveCrop, movePhoto, placeSpot, removePhoto, resetPhoto, select, setHold, showGroup, spotDone, totalOf, useStudio, zoomCrop } from '../studio.js';
+import { autoSpot, cropDone, cropStart, dropPhoto, editClip, fewest, fillScreen, frameShapeOf, hold, holdMatters, isFormat, moveCrop, movePhoto, placeSpot, removePhoto, resetPhoto, select, setHold, showGroup, spotDone, totalOf, useStudio, zoomCrop } from '../studio.js';
 import { photoCount } from './Templates.jsx';
 import { Field, Heading, MainButton, Panel, useShown } from './ui.jsx';
 
@@ -31,8 +31,8 @@ const Thumb = memo(function Thumb({ photo, number, picked, shape, look, busy }) 
   }, [photo, shape, look]);
   return (
     <button ref={setNodeRef} {...listeners} className={isDragging ? 'dragging' : ''} style={transform ? { transform: CSS.Translate.toString(transform), transition } : undefined}
-      aria-pressed={picked} aria-label={`Photo ${number}`} onClick={() => select(number - 1)} onContextMenu={e => e.preventDefault() /* a long press must not open a menu */}>
-      <canvas ref={canvas} width="184" height="138" /><b>{number}</b>{photo.hold !== 1 && <b className="hold">{photo.hold}×</b>}
+      aria-pressed={picked} aria-label={`${photo.clip ? 'Video' : 'Photo'} ${number}`} onClick={() => select(number - 1)} onContextMenu={e => e.preventDefault() /* a long press must not open a menu */}>
+      <canvas ref={canvas} width="184" height="138" /><b>{photo.clip ? '▶ ' : ''}{number}</b>{photo.hold !== 1 && <b className="hold">{photo.hold}×</b>}
     </button>
   );
 });
@@ -65,15 +65,15 @@ export function PhotosPanel({ onAdd, over }) {
   };
   return (
     <Panel id="drop" className={over ? 'over' : ''}>
-      <Heading>Photos</Heading>
-      <p id="count">{sample ? 'These are sample photos. Add your own to replace them.'
+      <Heading>Photos and videos</Heading>
+      <p id="count">{sample ? 'Add photos or videos to replace these samples. Each clip fills one photo slot.'
         : n ? `${photoCount(n)}, ${totalOf(state).toFixed(1)} seconds. ${openingLine(settings.template)}`
-          : `Add at least ${fewest(state) > 1 ? 'two photos' : 'one photo'}.`}</p>
-      <p id="tip">{photoTip(settings.template, sample ? 0 : n, isFormat(settings.template) ? formatNeeds(settings) : photosNeeded(settings), followsSong(settings))}</p>
+          : `Add at least ${fewest(state) > 1 ? 'two photos or clips' : 'one photo or clip'}.`}</p>
+      <p id="tip">{photoTip(settings.template, sample ? 0 : n, isFormat(settings.template) ? formatNeeds(settings) : photosNeeded(settings), followsSong(settings)).replaceAll('photo', 'item')}</p>
       {fits && <button id="suggest" disabled={busy} onClick={seeFits}>See {fits.templates.length} {fits.templates.length > 1 ? 'templates' : 'template'} {fits.exact ? 'that fit' : 'closest to'} {photoCount(fits.count)}</button>}
       <Strip />
       <div className="row">
-        <MainButton id="add" disabled={busy} onClick={onAdd}>Add photos</MainButton>
+        <MainButton id="add" disabled={busy} onClick={onAdd}>Add photos or videos</MainButton>
         <button id="earlier" disabled={busy || selected < 1} onClick={() => movePhoto(selected, selected - 1)}>Move earlier</button>
         <button id="later" disabled={busy || selected >= n - 1} onClick={() => movePhoto(selected, selected + 1)}>Move later</button>
         <button id="remove" disabled={busy || !n} onClick={removePhoto}>Remove</button>
@@ -134,6 +134,50 @@ function Crop({ photo, busy, shape }) {
   );
 }
 
+function ClipControls({ photo, busy }) {
+  const { trimIn, trimOut, speed, clip } = photo;
+  const duration = clip.video.duration, gap = Math.min(.05, duration);
+  const preview = useRef(null);
+  useLayoutEffect(() => {
+    const video = preview.current;
+    const url = URL.createObjectURL(photo.blob);
+    video.src = url;
+    return () => { video.pause(); URL.revokeObjectURL(url); };
+  }, [photo]);
+  useLayoutEffect(() => {
+    const video = preview.current;
+    video.playbackRate = speed;
+    video.currentTime = trimIn;
+  }, [photo, trimIn, speed]);
+  const change = field => e => {
+    const value = +e.target.value;
+    preview.current.pause();
+    editClip(field, value);
+    if (field === 'trimOut') preview.current.currentTime = Math.max(trimIn, value - .04);
+  };
+  return (
+    <div className="clipControls">
+      <video ref={preview} controls muted playsInline aria-label="Source clip"
+        onPlay={e => { if (e.target.currentTime < trimIn || e.target.currentTime >= trimOut - .05) e.target.currentTime = trimIn; }}
+        onTimeUpdate={e => { if (!e.target.paused && e.target.currentTime >= trimOut) e.target.currentTime = trimIn; }} />
+      <div className="grid">
+        <Field label={`Start · ${trimIn.toFixed(2)}s`}>
+          <input type="range" min="0" max={trimOut - gap} step=".01" value={trimIn} disabled={busy} onChange={change('trimIn')} />
+        </Field>
+        <Field label={`End · ${trimOut.toFixed(2)}s`}>
+          <input type="range" min={trimIn + gap} max={duration} step=".01" value={trimOut} disabled={busy} onChange={change('trimOut')} />
+        </Field>
+        <Field label="Clip speed">
+          <select value={speed} disabled={busy} onChange={change('speed')}>
+            {[.25, .5, .75, 1, 1.25, 1.5, 2, 3].map(n => <option key={n} value={n}>{n}×</option>)}
+          </select>
+        </Field>
+      </div>
+      <p>{((trimOut - trimIn) / speed).toFixed(2)}s of muted footage. The template sets the shot length and repeats short clips. Use Music to add sound.</p>
+    </div>
+  );
+}
+
 export function PhotoPanel() {
   const state = useStudio(), { photos, selected, settings, busy } = state, photo = photos[selected];
   const zoom = useRef(null);
@@ -149,7 +193,8 @@ export function PhotoPanel() {
   const free = holdMatters(state, photo);
   return (
     <Panel id="photoPanel">
-      <h2 id="photoTitle">Photo {selected + 1}</h2>
+      <h2 id="photoTitle">{photo.clip ? 'Video' : 'Photo'} {selected + 1}</h2>
+      {photo.clip && <ClipControls photo={photo} busy={busy} />}
       <p id="cropHelp">Drag the bright part to choose what fills the screen.</p>
       <Crop photo={photo} busy={busy} shape={frameShapeOf(settings)} />
       <p id="wholeNote" hidden={settings.template === 'zoom' || settings.fit === 'fill'}>Photos show whole in this template now, so you may not see the crop. <button id="fillScreen" disabled={busy} onClick={fillScreen}>Fill the screen</button></p>
@@ -170,7 +215,7 @@ export function PhotoPanel() {
       </div>
       <p id="holdNote">{free ? '' : settings.template === 'wordcut' ? 'Here the words set the time. To hold one longer, write (2) after it.'
         : settings.template === 'collage' ? 'Here every photo lands on the beat, so times are shared.' : 'This photo has no time of its own in this template.'}</p>
-      <div className="row"><button id="resetPhoto" disabled={busy} onClick={resetPhoto}>Reset this photo</button></div>
+      <div className="row"><button id="resetPhoto" disabled={busy} onClick={resetPhoto}>Reset this {photo.clip ? 'clip' : 'photo'}</button></div>
     </Panel>
   );
 }

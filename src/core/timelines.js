@@ -66,14 +66,14 @@ export function lengthOf(count, settings) {
 }
 
 // Where the preview goes to show photo `index` arriving.
-export function startOf(index, settings, count = index + 1) {
+export function startOf(index, settings, count = index + 1, preview = true) {
   if (!index) return 0;
   if (isFormat(settings)) return formatStart(index, count, settings);
-  if (settings.template === 'bigyear') return Math.max(0, ((bigYearArrivals[index] ?? 0) - .1) * reelPace(settings));
-  if (settings.template === 'chapter') return index < CHAPTER_SHOTS ? (CHAPTER_CUTS + index * CHAPTER_SHOT - .1) * chapterPace(settings) : 0;
-  if (settings.template === 'finale') return Math.max(0, ((finaleArrivals[index] ?? 0) - .1) * finalePace(settings));
-  if (settings.template === 'flight') return index > 0 && index < FLIGHT_SHOTS ? (CITY[index - 1] - .1) * flightPace(settings) : 0;
-  if (settings.template === 'frontpage') return index < FRONT_SHOTS ? (SNAPS[index] - .1) * frontPace(settings) : 0;
+  if (settings.template === 'bigyear') return Math.max(0, ((bigYearArrivals[index] ?? 0) - (preview ? .1 : 0)) * reelPace(settings));
+  if (settings.template === 'chapter') return index < CHAPTER_SHOTS ? (CHAPTER_CUTS + index * CHAPTER_SHOT - (preview ? .1 : 0)) * chapterPace(settings) : 0;
+  if (settings.template === 'finale') return Math.max(0, ((finaleArrivals[index] ?? 0) - (preview ? .1 : 0)) * finalePace(settings));
+  if (settings.template === 'flight') return index > 0 && index < FLIGHT_SHOTS ? (CITY[index - 1] - (preview ? .1 : 0)) * flightPace(settings) : 0;
+  if (settings.template === 'frontpage') return index < FRONT_SHOTS ? (SNAPS[index] - (preview ? .1 : 0)) * frontPace(settings) : 0;
   if (settings.template === 'collage') {
     const beat = beatOf(settings);
     return Math.floor(index / PER_PAGE) * PAGE_BEATS * beat + (index % PER_PAGE) * beat / 2;
@@ -85,7 +85,7 @@ export function startOf(index, settings, count = index + 1) {
   const skipped = OPENS_ON_FIRST.includes(settings.template) ? 1 : 0;
   const arrives = isZoom(settings) ? zoomStarts(index, settings).at(-1)
     : leadOf(settings) + startsOf(index - skipped, settings, shot => shot + skipped).at(-1);
-  return Math.max(0, arrives - .25);
+  return Math.max(0, arrives - (preview ? .25 : 0));
 }
 
 // Which step `time` is in, how long ago it began, and how long it lasts.

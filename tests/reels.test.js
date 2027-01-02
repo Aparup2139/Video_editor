@@ -270,7 +270,7 @@ test('every sample photo exists', () => {
 });
 
 test('every viral format has a full sample: enough starter photos, a label for each text it uses, and a reel length that suits', () => {
-  assert.equal(Object.keys(FORMATS).length, 30);
+  assert.equal(Object.keys(FORMATS).length, 33);
   for (const [template, format] of Object.entries(FORMATS)) {
     const settings = { ...DEFAULTS, template }, needed = formatNeeds(settings);
     assert.ok(Boolean(format.needs) !== Boolean(format.best), `${template} needs exactly one of needs and best`);

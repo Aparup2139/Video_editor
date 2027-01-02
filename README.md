@@ -16,7 +16,7 @@
 
 </div>
 
-Add photos, pick one of 45 templates, and save a vertical video ready for Instagram. There is no account and no upload: the photos stay on your device, and the video is made there too.
+Add photos or videos, pick one of 48 templates, and save a vertical video ready for Instagram. There is no account and no upload: the photos stay on your device, and the video is made there too.
 
 <div align="center">
 <img src="docs/templates.gif" width="820" alt="Four templates playing side by side: Polaroid drop, Photo in a photo, Guess the price, and This vs that">
@@ -25,7 +25,8 @@ Add photos, pick one of 45 templates, and save a vertical video ready for Instag
 
 ## What it does
 
-- **45 templates.** Eleven Insta viral reels with their own songs, four basic photo templates and thirty short-video formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
+- **48 templates.** Eleven Insta viral reels with their own songs, four basic photo templates, three video edits and thirty other short-video formats, each playing as a live sample. Search them, or see which ones suit the number of photos you have.
+- **Music library.** Search by title, artist or mood, preview a track and choose a start time. You can also upload music from your device.
 - **Cuts on the beat.** Add a song and Yaadreel finds its tempo, then times the photo changes to it. Eleven templates come with a song.
 - **Your words and style.** Change the text, font, colours and text position of each template.
 - **Control over each photo.** Drag to reorder, crop, zoom, and choose how long it stays.
@@ -35,7 +36,17 @@ Add photos, pick one of 45 templates, and save a vertical video ready for Instag
 - **Picks up where you left off.** Your photos and settings are remembered in your own browser.
 
 <details>
-<summary><b>All 45 templates</b></summary>
+<summary><b>All 48 templates</b></summary>
+
+#### Video edits
+
+| Template | What it does |
+| --- | --- |
+| Velocity cuts | Ramps clip speed around each cut |
+| Travel diary | Frames each scene with film borders and captions |
+| Beat montage | Punches in on each cut and tracks progress |
+
+Mix photos and browser-readable videos in any template. Select a clip to trim its start and end or change its speed. Each clip fills one photo slot. Short clips loop and long clips stop at the cut. Use Time on screen to extend eligible shots. Clips play muted in the reel. Use Music to pick a separate soundtrack or extract a beat from a video.
 
 #### Insta viral reels
 
@@ -145,6 +156,7 @@ Open <http://localhost:5173>. Edit a file and the page updates by itself.
 | `npm test` | Runs the tests |
 | `npm run build` | Makes the finished site in `dist` |
 | `npm run preview` | Shows that finished site |
+| `npm start` | Serves the production build and music API on port 3000 or `PORT` |
 
 ## How it works
 
@@ -218,6 +230,7 @@ Files marked ✓ are calculations that never touch the page, which makes them th
 | `audio.js` | Plays the song and cuts it for the export | |
 | `tracks.js` | Decides whether a template's default song plays | ✓ |
 | **Export** | | |
+| `clips.js` | Opens local videos and seeks visible clips for preview and export | |
 | `encode.js` | Turns the frames into a video file | |
 | `quality.js` | Decides how finely each frame is encoded | ✓ |
 | **Small jobs** | | |
@@ -268,7 +281,15 @@ Made by [Aparup](https://github.com/Aparup2139), [Avash](https://github.com/cove
 
 On [Render](https://render.com), choose New, then Blueprint, and pick your copy of this repository. `render.yaml` holds the settings.
 
-Any static host works. Run `npm install && npm run build` and serve the `dist` folder over HTTPS, because browsers only allow video encoding on secure pages.
+For manual setup choose **New → Web Service**, connect your GitHub branch and select **Node** and **Free**. Set the build command to `npm ci && npm run build`, the start command to `npm start`, and `NODE_VERSION` to `22`. Use `/health` as the health check path. The same service serves the editor and `/api/music`. A static site alone cannot run live music search. No database, API key or external storage is required.
+
+After deployment, check `/health` for `ok` and open **Music → Browse music**. Free web services can take time to wake up after inactivity. See [Render's free service limits](https://render.com/docs/free). Moving to another domain gives visitors fresh browser storage. Existing projects stay on the old domain.
+
+### Music sources and privacy
+
+The starter catalog in `music-catalog.json` lists 48 Freesound recordings marked CC0 in Openverse. The catalog stores metadata and links only. Browsing the three categories does not use a live search request. Submitted searches go to the Node backend and [Openverse](https://openverse.org/). The backend caches successful results for one hour and searches the starter list if the anonymous quota runs out. The upstream quota is shared by users of the same server. Live results may include loops and sound effects.
+
+Previewing or adding a track contacts Freesound directly. The editor stores the selected audio and start time in the browser for that template. Photos, video clips, and local audio files stay on the device. Check the source link and [CC0 dedication](https://creativecommons.org/publicdomain/zero/1.0/) before publishing. Third-party labels and audio availability can change. Commercial streaming catalogs are not included.
 
 ## Credits and license
 

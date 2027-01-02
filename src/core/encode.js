@@ -2,7 +2,7 @@
 
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { FPS } from './motion.js';
-import { drawFrame } from './templates.js';
+import { createRenderer } from './clips.js';
 import { lengthOf, timed } from './timelines.js';
 import { RATE, renderTrack } from './audio.js';
 import { BITRATE, createQuality } from './quality.js';
@@ -17,7 +17,7 @@ export async function makeVideo(photos, settings, onProgress = () => {}, track =
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false });
-  const draw = time => drawFrame(ctx, WIDTH, HEIGHT, time, photos, settings);
+  const draw = createRenderer(ctx, photos, settings);
   const length = lengthOf(photos.length, timed(photos, settings));
   const music = track && await renderTrack(track.buffer, track.start, length);
   const steady = await h264Config({ bitrateMode: 'quantizer' });
@@ -110,7 +110,7 @@ async function encodeMp4(canvas, draw, length, config, onProgress, music) {
   let rested = performance.now();
   for (let i = 0; i < frames; i++) {
     if (failure) throw failure;
-    draw(i / FPS);
+    await draw(i / FPS);
     const frame = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     encoder.encode(frame, { keyFrame: i % KEYFRAME === 0, ...(quality && { avc: { quantizer: quality.next() } }) });
     frame.close();
@@ -134,7 +134,7 @@ async function record(canvas, draw, length, onProgress, music) {
   const mimeType = [...(music ? ['video/mp4;codecs=avc1,mp4a.40.2'] : []), 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
     .find(type => window.MediaRecorder?.isTypeSupported(type));
   if (!mimeType || !canvas.captureStream) throw new Error('This browser has no video encoder');
-  draw(0);
+  await draw(0);
   const stream = canvas.captureStream(FPS);
   let player = null, source = null;
   if (music) {
@@ -153,19 +153,19 @@ async function record(canvas, draw, length, onProgress, music) {
   recorder.start();
   source?.start();
   const start = performance.now();
-  await new Promise(done => {
-    const step = () => {
+  try {
+    while (true) {
       const time = (performance.now() - start) / 1000;
-      if (time >= length) return done();
-      draw(time);
+      if (time >= length) break;
+      await draw(time);
       onProgress(time / length);
-      requestAnimationFrame(step);
-    };
-    step();
-  });
-  recorder.stop();
-  await stopped;
-  player?.close();
+      await new Promise(requestAnimationFrame);
+    }
+  } finally {
+    recorder.stop();
+    await stopped;
+    player?.close();
+  }
   const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
   return { blob: new Blob(parts, { type: `video/${ext}` }), ext, sound: music ? 'recorded' : null };
 }

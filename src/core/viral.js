@@ -1221,7 +1221,39 @@ function money(ctx, W, H, s, photos) {
   }
 }
 
+function velocity(ctx, W, H, s, photos, settings) {
+  const edge = Math.pow(Math.abs(2 * s.u - 1), 5);
+  picture(ctx, photos[s.photo], 0, 0, W, H, 1.04 + .34 * edge, settings);
+  shade(ctx, W, H, .05, .65);
+  shadow(ctx, W * .04);
+  say(ctx, s.text, W / 2, moved(H * .71, H), W * (.16 + .04 * edge), W * .88,
+    { weight: 900, font: WIDE, italic: true, rows: 2 });
+}
+
+function diary(ctx, W, H, s, photos, settings) {
+  picture(ctx, photos[s.photo], 0, 0, W, H, 1 + s.u * .09, settings);
+  shade(ctx, W, H, .35, .65);
+  ctx.fillStyle = '#10100f';
+  for (const y of [0, H * .91]) ctx.fillRect(0, y, W, H * .09);
+  write(ctx, s.words.head, W / 2, H * .045, W * .046, W * .83, { weight: 600 });
+  write(ctx, String(s.index + 1).padStart(2, '0') + ' / ' + String(s.shots.length).padStart(2, '0'), W / 2, H * .955, W * .035, W * .6);
+  say(ctx, s.text, W / 2, moved(H * (.77 - .03 * out(s.since / .6)), H), W * .083, W * .86,
+    { font: SERIF, weight: 400, italic: true, rows: 2 });
+}
+
+function pulse(ctx, W, H, s, photos, settings) {
+  picture(ctx, photos[s.photo], 0, 0, W, H, 1 + kick(s.since, .25), settings);
+  shade(ctx, W, H, .12, .62);
+  const y = moved(H * .73, H), step = W * .82 / s.shots.length;
+  say(ctx, s.text, W / 2, y, W * .099, W * .84, { font: WIDE, weight: 800, rows: 2 });
+  s.shots.forEach((_, i) => {
+    ctx.fillStyle = i <= s.index ? lit(YELLOW) : 'rgba(255,255,255,.4)';
+    ctx.fillRect(W * .09 + step * i, y + H * .09, step * .87, W * .013);
+  });
+}
+
 const LOOKS = {
+  velocity, diary, pulse,
   pov, skit, headline, series, beforeafter, lesson, versus, stat, cliffhanger, price, waitfor, list, splitscreen, silent, loop,
   greenscreen, interview, levels, months, inside, babyfaces, slowmo, leaving, vision, mission, copypose, languages, business, study, money,
 };

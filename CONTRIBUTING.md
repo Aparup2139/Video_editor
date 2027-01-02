@@ -154,7 +154,7 @@ For code style, follow the file you are in: two spaces, single quotes, semicolon
 
 **When pull requests overlap.** Most conflicts happen in `studio.js`, `Edit.jsx`, `styles.css` and the lists that every template joins. Merge one, then ask the others to merge `changes` into their branch.
 
-**Publishing.** The site is a Render static site. It builds `main` with `npm ci && npm run build` and serves `dist`. To publish, open a pull request from `changes` to `main`, try it, and merge it with "Create a merge commit". Squashing or rebasing would make the two branches drift apart. Keep `changes` afterwards. To undo a release, use Revert on the merged pull request, then merge `main` back into `changes`.
+**Publishing.** The Render Node web service builds with `npm ci && npm run build` and uses `npm start` to serve `dist` and the music API. Check `/health` and `/api/music` after deployment. To publish, open a pull request from `changes` to `main`, try it, and merge it with "Create a merge commit". Squashing or rebasing would make the two branches drift apart. Keep `changes` afterwards. To undo a release, use Revert on the merged pull request, then merge `main` back into `changes`.
 
 **Now and then:**
 

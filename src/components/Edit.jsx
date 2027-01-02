@@ -1,5 +1,6 @@
 // The song, and the words, timing and look of the picked template.
 
+import { MusicLibrary } from './MusicLibrary.jsx';
 import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { FORMATS, wordsOf } from '../core/formats.js';
@@ -9,17 +10,21 @@ import { addSong, doneEditing, editText, removeSong, resetSettings, resetStyle, 
 import { Field, Heading, MainButton, Panel, useShown } from './ui.jsx';
 
 export function MusicPanel() {
+  const [browse, setBrowse] = useState(false);
   const state = useStudio(), { busy, tracks, settings: { template } } = state, song = songOf(state), file = useRef(null);
   return (
     <Panel>
       <Heading>Music</Heading>
       <p id="songInfo">{song ? `${song.bundled ? 'Default song' : `${song.name}, saved for this template`}: ${song.bpm} BPM. Photo changes follow the beat.`
-        : 'Add a song, or a video clip to borrow its sound, for this template. It stays on this device.'}</p>
+        : 'Search free music or upload a song or video from your device.'}</p>
       <div className="row">
-        <MainButton id="addSong" disabled={busy} onClick={() => file.current.click()}>Add song</MainButton>
+        <MainButton id="browseMusic" disabled={busy} onClick={() => setBrowse(true)}>Browse music</MainButton>
+        <button id="addSong" disabled={busy} onClick={() => file.current.click()}>Upload song</button>
         <button id="removeSong" hidden={!song} disabled={busy} onClick={removeSong}>Remove song</button>
         <button id="defaultSong" hidden={!tracks[template] || Boolean(song?.bundled)} disabled={busy} onClick={useDefaultSong}>Use default song</button>
       </div>
+      {song?.library && <p className="musicCredit">Starts at {song.start.toFixed(1)}s · <a href={song.library.source} target="_blank" rel="noreferrer">Freesound source</a> · CC0</p>}
+      {browse && <MusicLibrary onClose={() => setBrowse(false)} current={song} />}
       <input id="song" ref={file} type="file" accept="audio/*,video/*" hidden onChange={e => { addSong(e.target.files[0]); e.target.value = ''; }} />
     </Panel>
   );

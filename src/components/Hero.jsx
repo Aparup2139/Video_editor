@@ -41,7 +41,7 @@ export function Hero({ onAdd }) {
         )}
         <h1>Yaadreel</h1>
         <motion.div className="intro" style={calm ? undefined : { opacity, visibility }}>
-          <div className="row"><MainButton id="heroAdd" disabled={busy} onClick={onAdd}>Add photos</MainButton><a className="button" href="#looks">See the templates</a></div>
+          <div className="row"><MainButton id="heroAdd" disabled={busy} onClick={onAdd}>Add photos or videos</MainButton><a className="button" href="#looks">See the templates</a></div>
         </motion.div>
         <div className="motion">
           {ready && <button id="spin" onClick={() => setPaused(!paused)}>{paused ? 'Turn the drum' : 'Pause'}</button>}

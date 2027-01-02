@@ -7,7 +7,7 @@
 import { create } from 'zustand';
 import { DEFAULTS, HOLD_START, clamp, clampSpot } from './core/motion.js';
 import { cropOf } from './core/render.js';
-import { drawFrame } from './core/templates.js';
+import { createRenderer } from './core/clips.js';
 import { framingAt, frontPhotoShape, lengthOf, snapSeconds, songStart, startOf, timed } from './core/timelines.js';
 import { decodeSong, follow, stop, unlock } from './core/audio.js';
 import { detectBeats } from './core/beats.js';
@@ -33,7 +33,7 @@ export const useStudio = create(() => ({
   selected: 1,
   playing: true,
   busy: true,        // controls stay locked until everything is read: a change halfway would save only some photos
-  status: 'Reading your photos…',
+  status: 'Reading your media…',
   songs: {},         // template to { blob, name, bpm, heard, offset, buffer }
   chosen: {},        // template to what the visitor saved, if anything
   tracks: {},        // the songs that ship with the app
@@ -81,6 +81,7 @@ const draw = () => put({ posters: get().posters + 1 });
 
 export const isFormat = template => template in FORMATS;
 export const songOf = state => state.songs[state.settings.template];
+const musicStart = (song, state) => song.start ?? songStart(song.offset, planOf(state));
 // A viral format can be made from a single photo.
 export const fewest = state => (isFormat(state.settings.template) ? 1 : 2);
 
@@ -126,7 +127,7 @@ export function tick(step) {
     if (player.time >= totalOf(state)) player.time = 0;
     player.paint();
   }
-  follow(song?.buffer, song ? songStart(song.offset, planOf(state)) + player.time : 0, state.playing && ready);
+  follow(song?.buffer, song ? musicStart(song, state) + player.time : 0, state.playing && ready);
 }
 
 export function seek(share) {
@@ -282,7 +283,7 @@ export function resetSettings() {
 
 export async function addFiles(files) {
   if (get().busy || !files.length) return;
-  put({ busy: true, status: 'Reading your photos…' });
+  put({ busy: true, status: 'Reading your media…' });
   const { settings } = get(), sample = get().photos[0]?.sample;
   let { photos } = get();
   const count = (sample ? 0 : photos.length) + files.length;
@@ -293,15 +294,19 @@ export async function addFiles(files) {
   }
   let read = 0;
   const added = (await loadAll(files, file => loadPhoto(file, settings, {}, count),
-    () => say(`Reading your photos… ${++read} of ${files.length}`))).filter(Boolean);
+    () => say(`Reading your media… ${++read} of ${files.length}`))).filter(Boolean);
   const failed = files.length - added.length;
   put({ busy: false, photos });
   if (added.length) {
     player.time = 0;
-    changed({ photos: sample ? added : [...photos, ...added], selected: sample ? 1 : photos.length || 1 }, null,
+    const items = sample ? added : [...photos, ...added];
+    const firstClip = added.findIndex(p => p.clip);
+    const selected = firstClip < 0 ? (sample ? 1 : photos.length || 1) : items.length - added.length + firstClip;
+    const solo = items.length === 1 && items[0].clip && !isFormat(settings.template);
+    changed({ photos: items, selected, ...(solo && { settings: { ...settings, template: 'diary' } }) }, null,
       sample ? step => history.reset(step) : undefined); // there is no going back to the samples
   }
-  say(failed ? `${failed} ${failed > 1 ? 'files' : 'file'} could not be opened. JPG, PNG, WebP and HEIC photos work.` : '');
+  say(failed ? `${failed} ${failed > 1 ? 'files' : 'file'} could not be opened. Try a JPG, PNG or browser-compatible MP4.` : '');
   player.paint();
 }
 
@@ -356,8 +361,16 @@ export function cropDone(tag, patch) {
 }
 export const fillScreen = () => cropDone(null, { settings: { ...get().settings, fit: 'fill' } });
 export function resetPhoto() {
-  touch({ focus: [.5, .5], zoom: 1, hold: 1 });
+  const clip = get().photos[get().selected].clip;
+  touch({ focus: [.5, .5], zoom: 1, hold: 1, ...(clip && { trimIn: 0, trimOut: clip.video.duration, speed: 1 }) });
   cropDone();
+}
+export function editClip(field, value) {
+  const { selected, busy } = get();
+  if (busy) return;
+  touch({ [field]: value });
+  changed({}, field + selected);
+  jumpToSelected();
 }
 export function setHold(value) {
   touch({ hold: value });
@@ -385,15 +398,19 @@ function keepSong(template) {
   if (!song.bundled) saveSong(template, song);
 }
 
-export async function addSong(file) {
+export async function addSong(file, selection = null) {
   if (get().busy || !file) return;
   put({ busy: true, status: 'Listening for the beat…' });
   const { template } = get().settings;
   let message = '', patch = {};
   try {
-    const buffer = await decodeSong(file), found = detectBeats(buffer.getChannelData(0), buffer.sampleRate);
-    if (found) {
-      const song = { blob: file, name: file.name, buffer, ...found, heard: found.bpm };
+    const buffer = await decodeSong(file);
+    const start = Math.max(0, Math.min(selection?.start ?? 0, buffer.duration - .1));
+    const found = detectBeats(buffer.getChannelData(0).subarray(Math.floor(start * buffer.sampleRate)), buffer.sampleRate);
+    if (found || selection) {
+      const bpm = found?.bpm ?? get().settings.bpm;
+      const song = { blob: file, name: file.name, buffer, bpm, offset: found?.offset ?? 0, heard: bpm,
+        ...(selection && { start, library: selection.track }) };
       patch = { songs: { ...get().songs, [template]: song }, chosen: { ...get().chosen, [template]: song } };
       player.time = 0;
       saveSong(template, song);
@@ -402,6 +419,7 @@ export async function addSong(file) {
   changed({ ...patch, busy: false });
   say(message);
   player.paint();
+  return !message;
 }
 
 function dropSong(kept) {
@@ -445,7 +463,7 @@ export async function make() {
   put({ ...forgetVideo(), busy: true, making: true, progress: 0, status: 'Making the video. Keep this tab open.' });
   try {
     await loadFonts();
-    const state = get(), song = songOf(state), track = song && { buffer: song.buffer, start: songStart(song.offset, planOf(state)) };
+    const state = get(), song = songOf(state), track = song && { buffer: song.buffer, start: musicStart(song, state) };
     const { blob, ext, sound } = await makeVideo(castOf(state), state.settings, progress => useStudio.setState({ progress }), track);
     const file = new File([blob], `yaadreel.${ext}`, { type: blob.type });
     put({
@@ -482,7 +500,7 @@ export async function saveCover(at = null) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1920;
-    drawFrame(canvas.getContext('2d', { alpha: false }), 1080, 1920, at, castOf(state), state.settings);
+    await createRenderer(canvas.getContext('2d', { alpha: false }), castOf(state), state.settings)(at);
     const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .95));
     const cover = new File([blob], 'yaadreel-cover.jpg', { type: 'image/jpeg' });
     // On a phone the share sheet can save to the photo library, where Instagram looks. A download cannot.
@@ -509,8 +527,8 @@ export async function start() {
   started = true;
   const settings = get().settings, stored = await loadPhotos();
   // What no longer opens is skipped. `shift` is how older versions kept the crop.
-  let photos = (await loadAll(stored, ({ blob, spot, shift = .5, focus = [shift, shift], zoom = 1, hold = 1 }) =>
-    loadPhoto(blob, settings, { spot, focus, zoom, hold }, stored.length))).filter(Boolean);
+  let photos = (await loadAll(stored, ({ blob, spot, shift = .5, focus = [shift, shift], zoom = 1, hold = 1, ...clipFields }) =>
+    loadPhoto(blob, settings, { spot, focus, zoom, hold, ...clipFields }, stored.length))).filter(Boolean);
   if (!photos.length) photos = await starterPhotos(settings);
   put({ photos, selected: Math.min(1, photos.length - 1) }); // the first photo has no small photo to place
 
